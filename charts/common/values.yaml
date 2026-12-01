@@ -618,6 +618,7 @@ kedaScaling:
   minReplicas: ~
   maxReplicas: ~
   pollingInterval: ~   # seconds; when unset, the ScaledObject omits this field and KEDA uses its own default (30s). GCP Managed Prometheus has its own ingestion lag on top of whatever value is set.
+  cooldownPeriod: ~    # seconds; only matters when minReplicas is 0. How long after the last active trigger KEDA waits before scaling 1 -> 0. When unset, the ScaledObject omits this field and KEDA uses its own default (300s). Scale-down above 1 replica is the HPA's job: tune it with hpaBehavior.
   fallback:
     enabled: false
     failureThreshold: 3
@@ -635,10 +636,11 @@ kedaScaling:
 # kedaScaling:
 #   enabled: true
 #   pollingInterval: 60
+#   # No fallback (the default): on a metric error KEDA reports an error and the HPA holds the
+#   # current replica count. A fallback forces a fixed count instead, which can scale a busy
+#   # workload down during a monitoring outage (SRE-7962).
 #   fallback:
-#     enabled: true
-#     failureThreshold: 3
-#     replicas: 2
+#     enabled: false
 #   triggers:
 #     - type: prometheus
 #       authenticationRef:
@@ -647,7 +649,13 @@ kedaScaling:
 #       metadata:
 #         serverAddress: https://monitoring.googleapis.com/v1/projects/my-project/location/global/prometheus
 #         metricName: pubsub_subscription_num_undelivered_messages
-#         query: 'pubsub_googleapis_com:subscription_num_undelivered_messages{subscription_id="my-sub"}'
+#         # Always pin project_id: the GMP monitoring scope usually spans several projects and a
+#         # subscription (or queue) name is only unique within one, so an unqualified query can
+#         # return several series and the scaler fails with "returned multiple elements".
+#         query: 'pubsub_googleapis_com:subscription_num_undelivered_messages{project_id="my-project",subscription_id="my-sub"}'
+#         # An empty result is an error (HPA holds), not 0. Set "true" only where empty legitimately
+#         # means 0 (e.g. a gauge exported by pods that may be scaled to zero).
+#         ignoreNullValues: "false"
 #         threshold: "5"
 #
 # Real HPA scale-up/scale-down tuning (equivalent of the old `scaleDown`/`scaleUp` stanzas) is not
