@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.0](https://github.com/dave-inc/charts/compare/common-2.0.0...common-2.1.0) (2026-12-01)
+
+
+### Features
+
+* **common:** kedaScaling.cooldownPeriod [SRE-8020] ([#374](https://github.com/dave-inc/charts/issues/374)) ([e4269f2](https://github.com/dave-inc/charts/commit/e4269f26018fe2d09c2cbbe54cefb6adffeb1668))
+
 ## [2.0.0](https://github.com/dave-inc/charts/compare/common-1.5.1...common-2.0.0) (2026-11-24)
 
 
