@@ -46,6 +46,9 @@ spec:
   {{- if not (kindIs "invalid" .Values.kedaScaling.pollingInterval) }}
   pollingInterval: {{ .Values.kedaScaling.pollingInterval | int }}
   {{- end }}
+  {{- if not (kindIs "invalid" .Values.kedaScaling.cooldownPeriod) }}
+  cooldownPeriod: {{ .Values.kedaScaling.cooldownPeriod | int }}
+  {{- end }}
   {{- if .Values.kedaScaling.fallback.enabled }}
   {{- $fallbackReplicas := $minReplicas }}
   {{- if not (kindIs "invalid" .Values.kedaScaling.fallback.replicas) }}

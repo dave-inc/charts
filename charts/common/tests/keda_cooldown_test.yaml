@@ -1,0 +1,42 @@
+suite: KEDA ScaledObject cooldownPeriod
+templates:
+  - scaledobject.yaml
+  - scaledobject-canary.yaml
+  - scaledobject-rproxy.yaml
+values:
+  - ./fixtures/minimal-values.yaml
+set:
+  canary.enabled: true
+  canary.reverseProxy.kedaScaling.enabled: true
+  kedaScaling:
+    enabled: true
+    minReplicas: 0
+    maxReplicas: 2
+    triggers:
+      - type: cron
+        metadata:
+          timezone: UTC
+          start: "0 * * * *"
+          end: "5 * * * *"
+          desiredReplicas: "2"
+tests:
+  - it: omits cooldownPeriod by default so KEDA applies its own (300s)
+    asserts:
+      - notExists:
+          path: spec.cooldownPeriod
+
+  - it: renders kedaScaling.cooldownPeriod on every tier
+    set:
+      kedaScaling.cooldownPeriod: 30
+    asserts:
+      - equal:
+          path: spec.cooldownPeriod
+          value: 30
+
+  - it: renders an explicit 0 rather than treating it as unset
+    set:
+      kedaScaling.cooldownPeriod: 0
+    asserts:
+      - equal:
+          path: spec.cooldownPeriod
+          value: 0
