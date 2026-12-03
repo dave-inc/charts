@@ -379,9 +379,15 @@ Change the arguments of neither in place. A new contract gets a new name (".v3")
 
 Both the base Service and every service.copies entry go through this, so a copy cannot
 drift from the thing it copies. The four fields a copy is allowed to override are passed
-in; everything else -- the sync-wave annotation, the labels, the target port and the
-selector -- is derived from the root context and is therefore identical across the base
-and all of its copies.
+in; everything else -- the labels, the target port and the selector -- is derived from the
+root context and is therefore identical across the base and all of its copies.
+
+The Service defaults to Argo CD sync-wave "1" (SRE-7207: Services before the wave-2
+Ingress). An annotations map that sets argocd.argoproj.io/sync-wave itself replaces that
+default instead of rendering a duplicate key, the same rule ingress.yaml follows. This is
+for a Service something in an earlier wave depends on, such as the URL a metrics-api
+ScaledObject (wave 0) polls: Argo will not start wave 1 while that ScaledObject is
+Degraded, so with the default the two wait on each other forever.
 
 The selector labels themselves are not overridable. The caller only picks which of the two
 sets applies through "canary": the reverse proxy when true, the control Pods (or
@@ -406,7 +412,9 @@ kind: Service
 metadata:
   name: {{ .name }}
   annotations:
+    {{- if not (hasKey (.annotations | default dict) "argocd.argoproj.io/sync-wave") }}
     argocd.argoproj.io/sync-wave: "1"
+    {{- end }}
     {{- if .annotations }}
     {{- toYaml .annotations | nindent 4 }}
     {{- end }}

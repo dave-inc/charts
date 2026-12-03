@@ -182,6 +182,12 @@ service:
   enabled: true
   type: ClusterIP
   port: 80
+  # Optional annotations for the Service. The Service gets argocd.argoproj.io/sync-wave: "1"
+  # by default; setting that key here replaces the default. Use an earlier wave such as "-1"
+  # only when something in an earlier wave needs this Service to exist, e.g. the URL a
+  # metrics-api ScaledObject (wave 0) polls -- otherwise the two deadlock in Argo CD.
+  # annotations:
+  #   argocd.argoproj.io/sync-wave: "-1"
   # The name of the service is optional, If not set, a name is generated using Release.Name
   # name: ""
   # Optional application protocol for the Service port (spec.ports[].appProtocol).

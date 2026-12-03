@@ -1,0 +1,82 @@
+suite: Service sync-wave
+templates:
+  - service.yaml
+values:
+  - ./fixtures/minimal-values.yaml
+set:
+  deploymentContainer:
+    port: 8080
+  service:
+    copies:
+      enabled: false
+tests:
+  - it: defaults the Service to sync-wave 1
+    asserts:
+      - equal:
+          path: metadata.annotations
+          value:
+            argocd.argoproj.io/sync-wave: "1"
+
+  - it: keeps the default wave next to other annotations
+    set:
+      service:
+        annotations:
+          cloud.google.com/neg: '{"ingress": true}'
+    asserts:
+      - equal:
+          path: metadata.annotations
+          value:
+            argocd.argoproj.io/sync-wave: "1"
+            cloud.google.com/neg: '{"ingress": true}'
+
+  - it: lets service.annotations replace the default wave
+    set:
+      service:
+        annotations:
+          argocd.argoproj.io/sync-wave: "-1"
+          cloud.google.com/neg: '{"ingress": true}'
+    asserts:
+      - equal:
+          path: metadata.annotations
+          value:
+            argocd.argoproj.io/sync-wave: "-1"
+            cloud.google.com/neg: '{"ingress": true}'
+
+  - it: applies the override to copies that inherit the base annotations
+    set:
+      service:
+        annotations:
+          argocd.argoproj.io/sync-wave: "-1"
+        copies:
+          enabled: true
+          items:
+            - suffix: ca0
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: metadata.annotations
+          value:
+            argocd.argoproj.io/sync-wave: "-1"
+
+  - it: gives a copy with its own annotations the default wave back
+    set:
+      service:
+        annotations:
+          argocd.argoproj.io/sync-wave: "-1"
+        copies:
+          enabled: true
+          items:
+            - suffix: ca0
+              annotations: {}
+    asserts:
+      - equal:
+          path: metadata.annotations
+          value:
+            argocd.argoproj.io/sync-wave: "-1"
+        documentIndex: 0
+      - equal:
+          path: metadata.annotations
+          value:
+            argocd.argoproj.io/sync-wave: "1"
+        documentIndex: 1
