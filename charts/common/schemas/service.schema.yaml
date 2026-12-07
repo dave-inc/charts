@@ -51,7 +51,7 @@ properties:
                       - control
 
                 # Optional overrides. Anything left unset is inherited from the service
-                # above, and annotations are merged rather than replaced.
+                # above. Annotations, when set, replace the base's rather than merge.
                 type:
                   type: string
                   enum:
@@ -67,6 +67,13 @@ properties:
                   type: string
                 annotations:
                   type: object
+
+                # Picks the copy's selector instead of inheriting canary.enabled: false
+                # selects the control Pods even under canary, true selects the reverse
+                # proxy. true without canary.enabled fails while rendering, since there is
+                # no reverse proxy to select; the schema cannot see the top-level value.
+                canary:
+                  type: boolean
 
               required:
                 - suffix

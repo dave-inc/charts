@@ -7,7 +7,7 @@ set:
   deploymentContainer:
     port: 8080
 tests:
-  # values.yaml ships copies.items with a single `suffix: ca-pub-gw` entry so the shape is
+  # values.yaml ships copies.items with a single `suffix: ca0` entry so the shape is
   # documented, and Helm merges that default in even when a release only sets `enabled`.
   # Every case below therefore sets `items` explicitly rather than relying on the default.
   - it: renders only the base Service when copies are off
@@ -148,10 +148,9 @@ tests:
           path: spec.ports[0].targetPort
           value: 8080
 
-  # The merge runs against a deepCopy of the base annotations. Without it the first item
-  # would write its overrides into .Values.service.annotations, and the second copy below
-  # would inherit "from-item" instead of "from-base".
-  - it: merges item annotations over the base annotations without leaking between copies
+  # An item's annotations replace the base's outright: the first copy below gets none of the
+  # base keys, while the second, which sets no annotations, inherits them unchanged.
+  - it: replaces the base annotations when an item sets them, inherits them when it does not
     set:
       service:
         annotations:
@@ -180,7 +179,6 @@ tests:
           path: metadata.annotations
           value:
             argocd.argoproj.io/sync-wave: "1"
-            base: keep
             shared: from-item
             own: only-here
       - documentIndex: 2
@@ -190,6 +188,26 @@ tests:
             argocd.argoproj.io/sync-wave: "1"
             base: keep
             shared: from-base
+
+  # hasKey, not `default`, decides inheritance, so an explicit {} is not mistaken for unset.
+  - it: renders only the sync-wave annotation when an item sets empty annotations
+    set:
+      service:
+        annotations:
+          base: keep
+        copies:
+          enabled: true
+          items:
+            - suffix: alt
+              annotations: {}
+    asserts:
+      - hasDocuments:
+          count: 2
+      - documentIndex: 1
+        equal:
+          path: metadata.annotations
+          value:
+            argocd.argoproj.io/sync-wave: "1"
 
   - it: renders one copy per item, in item order
     set:
@@ -275,6 +293,92 @@ tests:
           value:
             app.kubernetes.io/name: test-app-rproxy
             app.kubernetes.io/instance: RELEASE-NAME-rproxy
+
+  - it: gives a copy with canary false the control selector while the base keeps the reverse proxy
+    set:
+      canary:
+        enabled: true
+      service:
+        copies:
+          enabled: true
+          items:
+            - suffix: alt
+              canary: false
+    asserts:
+      - documentIndex: 0
+        equal:
+          path: spec.selector
+          value:
+            app.kubernetes.io/name: test-app-rproxy
+            app.kubernetes.io/instance: RELEASE-NAME-rproxy
+      - documentIndex: 1
+        equal:
+          path: spec.selector
+          value:
+            app.kubernetes.io/name: test-app
+            app.kubernetes.io/instance: RELEASE-NAME
+
+  - it: gives a copy with canary false the pod selector override when one is set
+    set:
+      canary:
+        enabled: true
+      podSelectorLabelsOverride:
+        app: custom
+      service:
+        copies:
+          enabled: true
+          items:
+            - suffix: alt
+              canary: false
+    asserts:
+      - documentIndex: 1
+        equal:
+          path: spec.selector
+          value:
+            app: custom
+
+  - it: gives a copy with canary true the reverse proxy selector
+    set:
+      canary:
+        enabled: true
+      service:
+        copies:
+          enabled: true
+          items:
+            - suffix: alt
+              canary: true
+    asserts:
+      - documentIndex: 1
+        equal:
+          path: spec.selector
+          value:
+            app.kubernetes.io/name: test-app-rproxy
+            app.kubernetes.io/instance: RELEASE-NAME-rproxy
+
+  # No reverse proxy is rendered without canary.enabled, so the copy would select nothing.
+  - it: fails when a copy sets canary true without canary enabled
+    set:
+      service:
+        copies:
+          enabled: true
+          items:
+            - suffix: alt
+              canary: true
+    asserts:
+      - failedTemplate:
+          errorMessage: 'service.copies.items[]: canary: true for suffix "alt" requires canary.enabled: true, there is no reverse proxy to select'
+
+  - it: fails on a non-boolean canary
+    set:
+      service:
+        copies:
+          enabled: true
+          items:
+            - suffix: alt
+              canary: "yes"
+    asserts:
+      - failedTemplate:
+          errorPattern: "got string, want boolean"
 
   # The cases below are the schema's job, not the template's: values.schema.json rejects
   # them before rendering starts, which is why the expected text is the schema's own. Only
@@ -447,3 +551,21 @@ tests:
     asserts:
       - failedTemplate:
           errorMessage: service.copies.items[].appProtocol is not supported when canary.enabled is true
+
+  # A copy pinned to the control Pods never goes through nginx, so appProtocol is fine on it.
+  - it: lets a copy with canary false set appProtocol with canary enabled
+    set:
+      canary:
+        enabled: true
+      service:
+        copies:
+          enabled: true
+          items:
+            - suffix: alt
+              canary: false
+              appProtocol: kubernetes.io/h2c
+    asserts:
+      - documentIndex: 1
+        equal:
+          path: spec.ports[0].appProtocol
+          value: kubernetes.io/h2c

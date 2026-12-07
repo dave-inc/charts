@@ -34,8 +34,13 @@ That renders three Services: `my-app`, `my-app-internal` and `my-app-admin`.
 The reason to want one is a second front door that needs its own annotations — a different
 load balancer, its own backend config — without a second Deployment behind it. An item
 inherits `type`, `port`, `appProtocol` and `annotations` from the Service above it and may
-override any of them; annotations are merged rather than replaced, so an item only names the keys it
-changes and `shared` is the only one that differs between `my-app` and `my-app-admin` above.
+override any of them. Annotations are replaced rather than merged: an item that sets them
+gets exactly its own map, so `my-app-admin` above carries `shared: from-item` and nothing from
+the base, while `my-app-internal`, which sets none, inherits `shared: from-base`. Set
+`annotations: {}` to render a copy with none of the base's annotations.
+
+Up to 1.5.1 an item's annotations were merged over the base's. An item that relied on that
+must now repeat every base key it still wants; an item that sets no annotations is unaffected.
 The selector is never overridable, since reaching the same Pods is the point — under canary
 a copy follows the base Service onto the reverse proxy exactly as the base does.
 
@@ -58,6 +63,27 @@ They are refused unconditionally rather than only when Cloud Armor or canary is 
 answer does not change with an unrelated value. The schema reports this as
 `at '/service/copies/items/0/suffix': 'not' failed`, which names the offending item but not
 the reason — it is one of the three above.
+
+## Several versions under one parent chart
+
+A parent chart that pulls this chart in under several aliases should keep them all on the
+same version. Named templates are global to a render, so with two versions present each
+`define` exists twice. Helm keeps one of them for every alias, chosen by load order, not
+by version. An alias can then render with another version's helpers.
+
+**Avoid 1.5.0 next to any other version.** Its `service.yaml` and `common.serviceObject`
+changed together:
+
+- if 1.5.0's helper wins, the base Service of a 1.4.0 alias with `canary.enabled` stops
+  selecting the reverse proxy;
+- if the other version's helper wins, a 1.5.0 copy with `canary: false` selects the reverse
+  proxy anyway.
+
+From 1.5.1, `service.yaml` calls `common.v2.serviceObject`, a name no earlier version
+defines, so its Services render the same next to any other version.
+`common.serviceObject` stays for older callers and accepts both of their contracts. That
+makes 1.5.1 safe next to 1.4.0 or 1.5.0. It does not fix 1.4.0 next to 1.5.0: bump one of
+them.
 
 ## Upgrading to 1.0.0
 
