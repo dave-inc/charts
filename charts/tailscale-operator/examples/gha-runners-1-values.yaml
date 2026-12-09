@@ -2,11 +2,22 @@
 # pass explicitly to regenerate manifests/gha-runners-1/tailscale/tailscale.yaml
 # in the sre repo:
 #
-#   helm template gha-runners-1-tailscale . -f examples/gha-runners-1-values.yaml
+#   helm template gha-runners-1-tailscale . -n tailscale -f examples/gha-runners-1-values.yaml
 #
 # then diff/paste the relevant sections back into the committed static yaml
 # (that Application syncs a plain directory, not this chart, so nothing here
-# is applied automatically).
+# is applied automatically). Namespace is part of the OIDC and
+# custom-resource-state ClusterRole names, so the render must use tailscale.
+
+# Workload identity federation for this cluster's operator. clientId and
+# audience are public and match the rendered operator Deployment.
+oidcDiscovery:
+  enabled: true
+
+tailscale-operator:
+  oauth:
+    clientId: Tif5sN7X6X11CNTRL-kpgHeTqY6921CNTRL
+    audience: api.tailscale.com/Tif5sN7X6X11CNTRL-kpgHeTqY6921CNTRL
 
 podMonitoring: {}
 
@@ -84,6 +95,7 @@ connectors:
 
 peerRelays:
   - name: peer-relay
+    replicas: 2 # operator defaults to 1 when this is unset
     proxyClass: peer-relay
     tags:
       - "tag:peer-relay"
