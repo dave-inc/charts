@@ -1,0 +1,49 @@
+# Routes requests under `/v2` to `example-service` and strips the `/v2`
+# prefix before they reach the backend, so `/v2/users` arrives as `/users`.
+# This is the Gateway API replacement for the ingress-nginx
+# `rewrite-target: /$1` annotation on a `/v2/(.*)` path.
+#
+# ReplacePrefixMatch is only valid when every match in the rule is a
+# PathPrefix match; rendering fails otherwise. Use ReplaceFullPath to replace
+# the whole path instead, and/or `urlRewrite.hostname` to rewrite the Host
+# header.
+enabled: true
+routes:
+  items:
+    - name: example-service
+      spec:
+        hostnames:
+          - example-service.trydave.com
+        parentRefs:
+          - name: default
+        rules:
+          - backendRefs:
+              - name: example-service
+                port: 80
+            matches:
+              - path:
+                  type: PathPrefix
+                  value: /v2
+            filters:
+              - type: URLRewrite
+                urlRewrite:
+                  path:
+                    type: ReplacePrefixMatch
+                    replacePrefixMatch: /
+healthCheckPolicies:
+  items:
+    - name: example-service
+      spec:
+        default:
+          config:
+            httpHealthCheck:
+              port: 8080
+              requestPath: /healthz
+        targetRef:
+          name: example-service
+gcpBackendPolicies:
+  items:
+    - name: example-service
+      spec:
+        targetRef:
+          name: example-service

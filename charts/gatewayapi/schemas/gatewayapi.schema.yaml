@@ -286,6 +286,7 @@ $defs:
                         type: string
                         enum:
                           - RequestRedirect
+                          - URLRewrite
                       requestRedirect:
                         type: object
                         properties:
@@ -304,6 +305,73 @@ $defs:
                               - 307
                               - 308
                         additionalProperties: false
+                      urlRewrite:
+                        type: object
+                        description: >-
+                          Rewrites the request before it is forwarded to the
+                          backend. ReplacePrefixMatch is only valid when every
+                          match in the rule is a PathPrefix match.
+                        properties:
+                          hostname:
+                            type: string
+                            minLength: 1
+                          path:
+                            type: object
+                            properties:
+                              type:
+                                type: string
+                                enum:
+                                  - ReplaceFullPath
+                                  - ReplacePrefixMatch
+                              replaceFullPath:
+                                type: string
+                                pattern: "^/"
+                              replacePrefixMatch:
+                                type: string
+                                pattern: "^/"
+                            required:
+                              - type
+                            allOf:
+                              - if:
+                                  properties:
+                                    type:
+                                      const: ReplaceFullPath
+                                then:
+                                  required:
+                                    - replaceFullPath
+                                  not:
+                                    required:
+                                      - replacePrefixMatch
+                              - if:
+                                  properties:
+                                    type:
+                                      const: ReplacePrefixMatch
+                                then:
+                                  required:
+                                    - replacePrefixMatch
+                                  not:
+                                    required:
+                                      - replaceFullPath
+                            additionalProperties: false
+                        anyOf:
+                          - required:
+                              - hostname
+                          - required:
+                              - path
+                        additionalProperties: false
+                    # URLRewrite has no defaults, so its body is always required.
+                    if:
+                      required:
+                        - type
+                      properties:
+                        type:
+                          const: URLRewrite
+                    then:
+                      required:
+                        - urlRewrite
+                      not:
+                        required:
+                          - requestRedirect
                     additionalProperties: false
 ##############################################################################
 ## Commenting out timeouts for now, since GKE's Gateway API implementation  ##
@@ -456,6 +524,7 @@ $defs:
                     type: string
                     enum:
                       - RequestRedirect
+                      - URLRewrite
                   requestRedirect:
                     type: object
                     properties:

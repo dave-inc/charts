@@ -1,0 +1,203 @@
+suite: HTTPRoute URLRewrite filter
+templates:
+  - httproute.yaml
+# helm-unittest replaces whole lists on `set`, so every test sets the full
+# route. Anchors keep the shared parts in one place.
+set:
+  enabled: true
+tests:
+  - it: renders a ReplacePrefixMatch rewrite alongside a PathPrefix match
+    set:
+      routes.items:
+        - name: balance-log
+          spec:
+            hostnames: &hostnames
+              - balance-log-staging.trydave.com
+            parentRefs: &parentRefs
+              - name: shared-gw-0
+            rules:
+              - backendRefs: &backendRefs
+                  - name: balance-log
+                    port: 80
+                matches: &prefixMatch
+                  - path:
+                      type: PathPrefix
+                      value: /v2
+                filters: &prefixRewrite
+                  - type: URLRewrite
+                    urlRewrite:
+                      path:
+                        type: ReplacePrefixMatch
+                        replacePrefixMatch: /
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: spec.rules[0].matches[0].path
+          value:
+            type: PathPrefix
+            value: /v2
+      - equal:
+          path: spec.rules[0].filters
+          value:
+            - type: URLRewrite
+              urlRewrite:
+                path:
+                  type: ReplacePrefixMatch
+                  replacePrefixMatch: /
+      - equal:
+          path: spec.rules[0].backendRefs[0].name
+          value: balance-log
+
+  - it: renders a ReplaceFullPath rewrite with a hostname
+    set:
+      routes.items:
+        - name: balance-log
+          spec:
+            hostnames: *hostnames
+            parentRefs: *parentRefs
+            rules:
+              - backendRefs: *backendRefs
+                matches: *prefixMatch
+                filters:
+                  - type: URLRewrite
+                    urlRewrite:
+                      hostname: internal.trydave.com
+                      path:
+                        type: ReplaceFullPath
+                        replaceFullPath: /health
+    asserts:
+      - equal:
+          path: spec.rules[0].filters[0].urlRewrite
+          value:
+            hostname: internal.trydave.com
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: /health
+
+  - it: renders a hostname-only rewrite
+    set:
+      routes.items:
+        - name: balance-log
+          spec:
+            hostnames: *hostnames
+            parentRefs: *parentRefs
+            rules:
+              - backendRefs: *backendRefs
+                matches: *prefixMatch
+                filters:
+                  - type: URLRewrite
+                    urlRewrite:
+                      hostname: internal.trydave.com
+    asserts:
+      - equal:
+          path: spec.rules[0].filters[0].urlRewrite
+          value:
+            hostname: internal.trydave.com
+
+  - it: allows ReplacePrefixMatch when the rule falls back to the default PathPrefix match
+    set:
+      routes.items:
+        - name: balance-log
+          spec:
+            hostnames: *hostnames
+            parentRefs: *parentRefs
+            rules:
+              - backendRefs: *backendRefs
+                filters: *prefixRewrite
+    asserts:
+      - equal:
+          path: spec.rules[0].matches[0].path.type
+          value: PathPrefix
+      - equal:
+          path: spec.rules[0].filters[0].urlRewrite.path.replacePrefixMatch
+          value: /
+
+  - it: rejects ReplacePrefixMatch on an Exact match
+    set:
+      routes.items:
+        - name: balance-log
+          spec:
+            hostnames: *hostnames
+            parentRefs: *parentRefs
+            rules:
+              - backendRefs: *backendRefs
+                matches:
+                  - path:
+                      type: Exact
+                      value: /v2
+                filters: *prefixRewrite
+    asserts:
+      - failedTemplate:
+          errorPattern: "ReplacePrefixMatch requires every match in the rule to be PathPrefix, got 'Exact'"
+
+  - it: rejects a rule combining RequestRedirect and URLRewrite
+    set:
+      routes.items:
+        - name: balance-log
+          spec:
+            hostnames: *hostnames
+            parentRefs: *parentRefs
+            rules:
+              - backendRefs: *backendRefs
+                filters:
+                  - type: RequestRedirect
+                    requestRedirect:
+                      hostname: example.trydave.com
+                      statusCode: 301
+                  - type: URLRewrite
+                    urlRewrite:
+                      hostname: internal.trydave.com
+    asserts:
+      - failedTemplate:
+          errorPattern: "a rule cannot combine RequestRedirect and URLRewrite filters"
+
+  - it: schema requires urlRewrite when type is URLRewrite
+    set:
+      routes.items:
+        - name: balance-log
+          spec:
+            hostnames: *hostnames
+            parentRefs: *parentRefs
+            rules:
+              - backendRefs: *backendRefs
+                filters:
+                  - type: URLRewrite
+    asserts:
+      - failedTemplate:
+          errorPattern: "missing property 'urlRewrite'"
+
+  - it: schema requires the value field matching the path type
+    set:
+      routes.items:
+        - name: balance-log
+          spec:
+            hostnames: *hostnames
+            parentRefs: *parentRefs
+            rules:
+              - backendRefs: *backendRefs
+                filters:
+                  - type: URLRewrite
+                    urlRewrite:
+                      path:
+                        type: ReplacePrefixMatch
+                        replaceFullPath: /
+    asserts:
+      - failedTemplate:
+          errorPattern: "missing property 'replacePrefixMatch'"
+
+  - it: schema rejects an empty urlRewrite
+    set:
+      routes.items:
+        - name: balance-log
+          spec:
+            hostnames: *hostnames
+            parentRefs: *parentRefs
+            rules:
+              - backendRefs: *backendRefs
+                filters:
+                  - type: URLRewrite
+                    urlRewrite: {}
+    asserts:
+      - failedTemplate:
+          errorPattern: "values don't meet the specifications of the schema"
