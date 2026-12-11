@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.1.0](https://github.com/dave-inc/charts/compare/gatewayapi-4.0.0...gatewayapi-4.1.0) (2026-12-11)
+
+
+### Features
+
+* **gatewayapi:** support URLRewrite filter on HTTPRoute rules [SRE-8088] ([#378](https://github.com/dave-inc/charts/issues/378)) ([c256c32](https://github.com/dave-inc/charts/commit/c256c32874d3db0106c43cea64905010cac256ca))
+
 ## [4.0.0](https://github.com/dave-inc/charts/compare/gatewayapi-3.3.0...gatewayapi-4.0.0) (2026-11-18)
 
 
