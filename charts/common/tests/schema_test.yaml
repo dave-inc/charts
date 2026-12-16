@@ -1,0 +1,265 @@
+suite: values.schema.json
+# values.schema.json is generated from schemas/ by `make schemas`. These cases pin the
+# rules that are easy to loosen by accident. Every case renders deployment.yaml, but the
+# failure comes from schema validation, before any template runs.
+templates:
+  - deployment.yaml
+values:
+  - ./fixtures/minimal-values.yaml
+tests:
+  - it: accepts the chart defaults
+    asserts:
+      - isKind:
+          of: Deployment
+
+  - it: accepts canary, KEDA, PDB overrides, cloudsqlProxy and graceful rollout together
+    set:
+      image:
+        tag: 1.23
+      canary:
+        enabled: true
+        weight: 10
+        deploymentContainer:
+          livenessProbe: {}
+        podDisruptionBudget:
+          enabled: true
+          maxUnavailable: 1
+        reverseProxy:
+          proxy_read_timeout: 5m
+          largeClientHeaderBuffers: 16k
+          podDisruptionBudget:
+            enabled: true
+            maxUnavailable: "10%"
+      kedaScaling:
+        enabled: true
+        minReplicas: 0
+        maxReplicas: 5
+        cooldownPeriod: 30
+        triggers:
+          - type: prometheus
+            authenticationRef:
+              name: keda-gcp-auth
+              kind: ClusterTriggerAuthentication
+            metadata:
+              query: up
+              threshold: "5"
+      podDisruptionBudget:
+        enabled: true
+        maxUnavailable: "50%"
+      cloudsqlProxy:
+        enabled: true
+        instanceConnectionName: project:us-central1:instance
+      strategy:
+        type: RollingUpdate
+        rollingUpdate:
+          maxSurge: 1
+          maxUnavailable: "0%"
+      serviceGracefulRollout:
+        terminationGracePeriodSeconds: 90
+        preStopSleepSeconds: 30
+    asserts:
+      - isKind:
+          of: Deployment
+
+  - it: rejects a non-integer replicaCount
+    set:
+      replicaCount: "3"
+    asserts:
+      - failedTemplate:
+          errorPattern: "replicaCount"
+
+  - it: rejects an unknown image.pullPolicy
+    set:
+      image:
+        pullPolicy: Sometimes
+    asserts:
+      - failedTemplate:
+          errorPattern: "pullPolicy"
+
+  - it: rejects a canary weight above 100
+    set:
+      canary:
+        weight: 150
+    asserts:
+      - failedTemplate:
+          errorPattern: "canary.weight"
+
+  - it: rejects a PDB budget that is neither a count nor a percentage
+    set:
+      podDisruptionBudget:
+        enabled: true
+        maxUnavailable: "half"
+    asserts:
+      - failedTemplate:
+          errorPattern: "podDisruptionBudget.maxUnavailable"
+
+  - it: rejects an unknown topology spread whenUnsatisfiable
+    set:
+      topologySpreadConstraints:
+        zone:
+          whenUnsatisfiable: Sometimes
+    asserts:
+      - failedTemplate:
+          errorPattern: "whenUnsatisfiable"
+
+  - it: rejects a KEDA hpaName longer than 63 characters
+    set:
+      kedaScaling:
+        hpaName: a-very-long-hpa-name-that-does-not-fit-in-sixty-three-characters-at-all
+    asserts:
+      - failedTemplate:
+          errorPattern: "kedaScaling.hpaName"
+
+  - it: rejects a KEDA trigger without a type
+    set:
+      kedaScaling:
+        triggers:
+          - metadata:
+              query: up
+    asserts:
+      - failedTemplate:
+          errorPattern: "kedaScaling.triggers"
+
+  - it: rejects a non-string env value, which the ConfigMap could not hold
+    set:
+      env:
+        PORT: 8080
+    asserts:
+      - failedTemplate:
+          errorPattern: "env.PORT"
+
+  - it: rejects an enabled HPA with maxReplicas 0
+    set:
+      autoscaling:
+        enabled: true
+        maxReplicas: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: "autoscaling.maxReplicas"
+
+  - it: accepts maxReplicas 0 while the HPA is disabled
+    set:
+      autoscaling:
+        enabled: false
+        maxReplicas: 0
+    asserts:
+      - isKind:
+          of: Deployment
+
+  - it: requires lists for customVolumes once enabled
+    set:
+      customVolumes:
+        enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "customVolumes"
+
+  - it: rejects an nginx timeout without a valid unit
+    set:
+      canary:
+        reverseProxy:
+          proxy_read_timeout: 30 seconds
+    asserts:
+      - failedTemplate:
+          errorPattern: "proxy_read_timeout"
+
+  # Keys found misplaced in real releases (epic SRE-8117). Each was silently ignored
+  # before the schema rejected it.
+  - it: rejects serviceAccount.existingConfigMapName (read from the top level)
+    set:
+      serviceAccount:
+        existingConfigMapName: my-config
+    asserts:
+      - failedTemplate:
+          errorPattern: "additional properties 'existingConfigMapName' not allowed"
+
+  - it: rejects autoscaling.behavior (use hpaBehavior.behavior)
+    set:
+      autoscaling:
+        behavior:
+          scaleDown:
+            stabilizationWindowSeconds: 300
+    asserts:
+      - failedTemplate:
+          errorPattern: "additional properties 'behavior' not allowed"
+
+  - it: rejects service.targetPort (always deploymentContainer.port)
+    set:
+      service:
+        targetPort: 8080
+    asserts:
+      - failedTemplate:
+          errorPattern: "additional properties 'targetPort' not allowed"
+
+  - it: rejects cloudsqlProxy.nativeSidecar
+    set:
+      cloudsqlProxy:
+        nativeSidecar: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "additional properties 'nativeSidecar' not allowed"
+
+  - it: rejects cloudsqlProxy.socketpathEnvName
+    set:
+      cloudsqlProxy:
+        socketpathEnvName: DB_SOCKETPATH
+    asserts:
+      - failedTemplate:
+          errorPattern: "additional properties 'socketpathEnvName' not allowed"
+
+  - it: rejects canary.reverseProxy.minReplicas (use reverseProxy.autoscaling.minReplicas)
+    set:
+      canary:
+        reverseProxy:
+          minReplicas: 2
+    asserts:
+      - failedTemplate:
+          errorPattern: "additional properties 'minReplicas' not allowed"
+
+  - it: rejects a top-level customLivenessProbe (use deploymentContainer.customLivenessProbe)
+    set:
+      customLivenessProbe:
+        periodSeconds: 5
+    asserts:
+      - failedTemplate:
+          errorPattern: "/customLivenessProbe"
+
+  - it: rejects a top-level customReadinessProbe (use deploymentContainer.customReadinessProbe)
+    set:
+      customReadinessProbe:
+        periodSeconds: 5
+    asserts:
+      - failedTemplate:
+          errorPattern: "/customReadinessProbe"
+
+  - it: rejects a top-level customStartupProbe (use deploymentContainer.customStartupProbe)
+    set:
+      customStartupProbe:
+        periodSeconds: 5
+    asserts:
+      - failedTemplate:
+          errorPattern: "/customStartupProbe"
+
+  - it: rejects gatewayapi under a common alias (belongs to the gatewayapi chart)
+    set:
+      gatewayapi:
+        enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "/gatewayapi"
+
+  - it: rejects a named ingress backend port (templates only render port.number)
+    set:
+      ingress:
+        enabled: true
+        hosts:
+          - host: a.example.com
+            paths:
+              - backend:
+                  service:
+                    name: svc
+                    port:
+                      name: http
+    asserts:
+      - failedTemplate:
+          errorPattern: "additional properties 'name' not allowed"

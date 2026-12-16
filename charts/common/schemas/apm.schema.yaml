@@ -1,0 +1,21 @@
+$schema: "http://json-schema.org/draft-07/schema#"
+type: object
+properties:
+  apm:
+    type: object
+    properties:
+      enabled:
+        type: boolean
+      otlp:
+        type: boolean
+      datadogEnvironment:
+        type: string
+        description: DD_ENV. Defaults to environment, suffixed "-canary" on the canary tier.
+      datadogServiceName:
+        type: string
+      datadogSkipServiceName:
+        type: boolean
+      commitSha:
+        type: string
+      repositoryUrl:
+        type: string

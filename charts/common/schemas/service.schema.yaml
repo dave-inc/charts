@@ -1,7 +1,6 @@
-# Only `appProtocol` and `copies` are validated here. The rest of `service` is deliberately
-# left open: this chart is a dependency of other charts, and `additionalProperties: false`
-# on `service` would start failing any consumer that sets a service.* key this chart does
-# not read.
+# `service` is closed: every key this chart reads is declared below, and anything else
+# would be silently ignored. targetPort in particular is not configurable; the Service
+# always targets deploymentContainer.port.
 
 $schema: "http://json-schema.org/draft-07/schema#"
 type: object
@@ -9,6 +8,27 @@ properties:
   service:
     type: object
     properties:
+      enabled:
+        type: boolean
+      name:
+        type: string
+        description: Service name. Generated from the release when unset.
+      type:
+        type: string
+        enum:
+          - ClusterIP
+          - NodePort
+          - LoadBalancer
+          - ExternalName
+      port:
+        type: integer
+        minimum: 1
+        maximum: 65535
+      annotations:
+        type: object
+        additionalProperties:
+          type: string
+
       appProtocol:
         type: string
         description: >-
@@ -90,3 +110,5 @@ properties:
         then:
           required:
             - items
+
+    additionalProperties: false

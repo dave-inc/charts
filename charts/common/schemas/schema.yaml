@@ -1,19 +1,132 @@
 $schema: http://json-schema.org/draft-07/schema#
 type: object
+
+# The top level is left open: this chart is used as a dependency under many aliases and
+# Helm injects keys such as `global`. Blocks below are closed where a misplaced key has
+# been seen in real releases, and the top-level keys that were found misplaced are
+# rejected by name (see "Rejected top-level keys" at the end).
 properties:
+  name:
+    type: string
+    minLength: 1
+    description: >-
+      Release-unique name used for every generated resource. Must match the alias the
+      parent chart gives this dependency.
+  environment:
+    type: string
+    minLength: 1
+    description: Used for NODE_ENV and DD_ENV, e.g. staging or production.
+  project:
+    type: string
+    description: GCP project id the release is deployed to. Required for Workload Identity.
   replicaCount:
     type: integer
     minimum: 0
     description: Number of replicas for the application.
 
   # Fields validated through subschemas
-  cloudArmor:
-    $ref: ./cloudArmor.schema.json#/properties/cloudArmor
+  apm:
+    $ref: ./apm.schema.yaml#/properties/apm
+  image:
+    $ref: ./image.schema.yaml#/properties/image
+  imagePullSecrets:
+    $ref: ./image.schema.yaml#/properties/imagePullSecrets
+  serviceAccount:
+    $ref: ./serviceAccount.schema.yaml#/properties/serviceAccount
+
   initContainer:
     $ref: ./initContainer.schema.yaml#/properties/initContainer
   deploymentContainer:
     $ref: ./deploymentContainer.schema.yaml#/properties/deploymentContainer
+  canary:
+    $ref: ./canary.schema.yaml#/properties/canary
+  cloudsqlProxy:
+    $ref: ./cloudsqlProxy.schema.yaml#/properties/cloudsqlProxy
+
+  terminationGracePeriodSeconds:
+    $ref: ./rollout.schema.yaml#/properties/terminationGracePeriodSeconds
+  preStopSleepSeconds:
+    $ref: ./rollout.schema.yaml#/properties/preStopSleepSeconds
+  minReadySeconds:
+    $ref: ./rollout.schema.yaml#/properties/minReadySeconds
+  strategy:
+    $ref: ./rollout.schema.yaml#/properties/strategy
+  serviceGracefulRollout:
+    $ref: ./rollout.schema.yaml#/properties/serviceGracefulRollout
+
+  autoscaling:
+    $ref: ./scaling.schema.yaml#/properties/autoscaling
+  hpaBehavior:
+    $ref: ./scaling.schema.yaml#/properties/hpaBehavior
+  kedaScaling:
+    $ref: ./scaling.schema.yaml#/properties/kedaScaling
+  verticalPodAutoscaler:
+    $ref: ./scaling.schema.yaml#/properties/verticalPodAutoscaler
+  podDisruptionBudget:
+    $ref: ./podDisruptionBudget.schema.yaml#/properties/podDisruptionBudget
+
+  podAnnotations:
+    $ref: ./pod.schema.yaml#/properties/podAnnotations
+  additionalLabels:
+    $ref: ./pod.schema.yaml#/properties/additionalLabels
+  podSelectorLabelsOverride:
+    $ref: ./pod.schema.yaml#/properties/podSelectorLabelsOverride
+  podSecurityContext:
+    $ref: ./pod.schema.yaml#/properties/podSecurityContext
+  securityContext:
+    $ref: ./pod.schema.yaml#/properties/securityContext
+  resources:
+    $ref: ./pod.schema.yaml#/properties/resources
+  nodeSelector:
+    $ref: ./pod.schema.yaml#/properties/nodeSelector
+  tolerations:
+    $ref: ./pod.schema.yaml#/properties/tolerations
+  affinity:
+    $ref: ./pod.schema.yaml#/properties/affinity
+  topologySpreadConstraints:
+    $ref: ./pod.schema.yaml#/properties/topologySpreadConstraints
+  customVolumes:
+    $ref: ./pod.schema.yaml#/properties/customVolumes
+
+  env:
+    $ref: ./config.schema.yaml#/properties/env
+  configMapName:
+    $ref: ./config.schema.yaml#/properties/configMapName
+  existingConfigMapName:
+    $ref: ./config.schema.yaml#/properties/existingConfigMapName
+  existingConfigMapMount:
+    $ref: ./config.schema.yaml#/properties/existingConfigMapMount
+  createSecret:
+    $ref: ./config.schema.yaml#/properties/createSecret
+  createSecretName:
+    $ref: ./config.schema.yaml#/properties/createSecretName
+  existingSecretName:
+    $ref: ./config.schema.yaml#/properties/existingSecretName
+  existingSecretMount:
+    $ref: ./config.schema.yaml#/properties/existingSecretMount
+  customConfig:
+    $ref: ./config.schema.yaml#/properties/customConfig
+  failOnMissingLocalSecrets:
+    $ref: ./config.schema.yaml#/properties/failOnMissingLocalSecrets
+
+  cloudArmor:
+    $ref: ./cloudArmor.schema.json#/properties/cloudArmor
   ingress:
     $ref: ./ingress.schema.yaml#/properties/ingress
   service:
     $ref: ./service.schema.yaml#/properties/service
+
+  # Rejected top-level keys. These were set by real releases at the wrong level and
+  # silently did nothing.
+  customLivenessProbe:
+    not: {}
+    description: Not read at the top level. Use deploymentContainer.customLivenessProbe.
+  customReadinessProbe:
+    not: {}
+    description: Not read at the top level. Use deploymentContainer.customReadinessProbe.
+  customStartupProbe:
+    not: {}
+    description: Not read at the top level. Use deploymentContainer.customStartupProbe.
+  gatewayapi:
+    not: {}
+    description: Belongs to the gatewayapi chart, not common. Configure it on that dependency.

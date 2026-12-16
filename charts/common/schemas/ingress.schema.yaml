@@ -1,9 +1,47 @@
-# This schema is still a work in progress.
-# We are just validating the top-level structure of the ingress configuration.
-
 $schema: "http://json-schema.org/draft-07/schema#"
 type: object
-definitions: {}
+definitions:
+  path:
+    type: object
+    # path and pathType default to "/" and ImplementationSpecific in templates/ingress.yaml.
+    properties:
+      path:
+        type: string
+      pathType:
+        type: string
+        enum: [ImplementationSpecific, Prefix, Exact]
+      backend:
+        type: object
+        properties:
+          service:
+            type: object
+            properties:
+              name:
+                type: string
+                minLength: 1
+              port:
+                # templates/ingress*.yaml render only port.number. A named port (port.name)
+                # would render as `number: ` with no value, and the API server rejects that.
+                type: object
+                properties:
+                  number:
+                    type: integer
+                    minimum: 1
+                    maximum: 65535
+                required: [number]
+                additionalProperties: false
+            required: [name, port]
+        required: [service]
+    required: [backend]
+  tls:
+    type: object
+    properties:
+      secretName:
+        type: string
+      hosts:
+        type: array
+        items:
+          type: string
 properties:
   ingress:
     type: object
@@ -15,13 +53,27 @@ properties:
         type: array
         items:
           type: object
-          properties: {}
+          properties:
+            host:
+              type: string
+              minLength: 1
+            name:
+              type: string
+              description: Ingress name. Generated from host when unset.
+            annotations:
+              type: [object, "null"]
+              additionalProperties:
+                type: string
+            paths:
+              type: array
+              items:
+                $ref: "#/definitions/path"
+          required: [host, paths]
         default: []
       tls:
         type: array
         items:
-          type: object
-          properties: {}
+          $ref: "#/definitions/tls"
         default: []
 
     additionalProperties: false

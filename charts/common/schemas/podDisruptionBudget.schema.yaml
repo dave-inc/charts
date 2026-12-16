@@ -1,0 +1,28 @@
+# minAvailable and maxUnavailable are mutually exclusive, but that is left to
+# common.pdb in templates/_helpers.tpl, which fails the render with a message naming the
+# tier. The schema only checks that each one is a count or a percentage.
+
+$schema: "http://json-schema.org/draft-07/schema#"
+type: object
+definitions:
+  intOrPercent:
+    oneOf:
+      - type: integer
+        minimum: 0
+      - type: string
+        pattern: "^[0-9]+%$"
+      - type: "null"
+  pdb:
+    type: object
+    properties:
+      enabled:
+        type: boolean
+      minAvailable:
+        $ref: "#/definitions/intOrPercent"
+        description: Integer or percentage, e.g. 1 or "15%". Mutually exclusive with maxUnavailable.
+      maxUnavailable:
+        $ref: "#/definitions/intOrPercent"
+        description: Integer or percentage, e.g. 1 or "10%". Mutually exclusive with minAvailable.
+properties:
+  podDisruptionBudget:
+    $ref: "#/definitions/pdb"
