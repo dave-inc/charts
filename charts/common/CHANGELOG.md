@@ -1,5 +1,16 @@
 # Changelog
 
+## [3.0.0](https://github.com/dave-inc/charts/compare/common-2.1.0...common-3.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* **common:** strict json schema validations ([#380](https://github.com/dave-inc/charts/issues/380))
+
+### Features
+
+* **common:** strict json schema validations ([#380](https://github.com/dave-inc/charts/issues/380)) ([eba744b](https://github.com/dave-inc/charts/commit/eba744be7d8b1bc05d29cf4b6e68db291c04fca1))
+
 ## [2.1.0](https://github.com/dave-inc/charts/compare/common-2.0.0...common-2.1.0) (2026-12-01)
 
 
