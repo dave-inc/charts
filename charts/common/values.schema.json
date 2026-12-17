@@ -2,10 +2,1788 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
   "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Release-unique name used for every generated resource. Must match the alias the parent chart gives this dependency."
+    },
+    "environment": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Used for NODE_ENV and DD_ENV, e.g. staging or production."
+    },
+    "project": {
+      "type": "string",
+      "description": "GCP project id the release is deployed to. Required for Workload Identity."
+    },
     "replicaCount": {
       "type": "integer",
       "minimum": 0,
       "description": "Number of replicas for the application."
+    },
+    "apm": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "otlp": {
+          "type": "boolean"
+        },
+        "datadogEnvironment": {
+          "type": "string",
+          "description": "DD_ENV. Defaults to environment, suffixed \"-canary\" on the canary tier."
+        },
+        "datadogServiceName": {
+          "type": "string"
+        },
+        "datadogSkipServiceName": {
+          "type": "boolean"
+        },
+        "commitSha": {
+          "type": "string"
+        },
+        "repositoryUrl": {
+          "type": "string"
+        }
+      }
+    },
+    "image": {
+      "type": "object",
+      "properties": {
+        "repository": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tag": {
+          "type": [
+            "string",
+            "number"
+          ],
+          "description": "Image tag. Defaults to the chart appVersion when empty."
+        },
+        "pullPolicy": {
+          "type": "string",
+          "enum": [
+            "Always",
+            "IfNotPresent",
+            "Never"
+          ]
+        }
+      }
+    },
+    "imagePullSecrets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    "serviceAccount": {
+      "type": "object",
+      "properties": {
+        "create": {
+          "type": "boolean"
+        },
+        "automountServiceAccountToken": {
+          "type": "boolean"
+        },
+        "annotations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "name": {
+          "type": "string",
+          "description": "Kubernetes ServiceAccount name. Generated from the release when empty."
+        },
+        "workloadIdentitySA": {
+          "type": "string",
+          "description": "GCP service account id bound through Workload Identity. Defaults to the ServiceAccount name; set it when that is longer than GCP's 30 character limit."
+        },
+        "existingNameSA": {
+          "type": "string",
+          "description": "Use an existing ServiceAccount. Requires create to be false."
+        }
+      },
+      "additionalProperties": false
+    },
+    "initContainer": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false
+        },
+        "name": {
+          "type": "string"
+        },
+        "image": {
+          "type": "string"
+        },
+        "command": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "enabled": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "name",
+          "image",
+          "command"
+        ]
+      }
+    },
+    "deploymentContainer": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 65535
+        },
+        "livenessProbe": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "port": {
+              "type": "integer",
+              "minimum": 1024,
+              "maximum": 65535
+            },
+            "httpHeaders": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "value"
+                ]
+              }
+            },
+            "failureThreshold": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "initialDelaySeconds": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "periodSeconds": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "successThreshold": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "timeoutSeconds": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "path",
+            "failureThreshold",
+            "initialDelaySeconds",
+            "periodSeconds",
+            "successThreshold",
+            "timeoutSeconds"
+          ]
+        },
+        "readinessProbe": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "port": {
+              "type": "integer",
+              "minimum": 1024,
+              "maximum": 65535
+            },
+            "httpHeaders": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "value"
+                ]
+              }
+            },
+            "failureThreshold": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "initialDelaySeconds": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "periodSeconds": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "successThreshold": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "timeoutSeconds": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "path",
+            "failureThreshold",
+            "initialDelaySeconds",
+            "periodSeconds",
+            "successThreshold",
+            "timeoutSeconds"
+          ]
+        },
+        "startupProbe": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "port": {
+              "type": "integer",
+              "minimum": 1024,
+              "maximum": 65535
+            },
+            "httpHeaders": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "value"
+                ]
+              }
+            },
+            "failureThreshold": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "initialDelaySeconds": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "periodSeconds": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "successThreshold": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "timeoutSeconds": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "path",
+            "failureThreshold",
+            "initialDelaySeconds",
+            "periodSeconds",
+            "successThreshold",
+            "timeoutSeconds"
+          ]
+        },
+        "customLivenessProbe": {
+          "type": "object"
+        },
+        "customReadinessProbe": {
+          "type": "object"
+        },
+        "customStartupProbe": {
+          "type": "object"
+        },
+        "lifecycle": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "port"
+      ]
+    },
+    "canary": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "weight": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Percentage of traffic sent to the canary; the rest goes to control."
+        },
+        "replicaCount": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Canary Pods when autoscaling is off. Unset inherits replicaCount."
+        },
+        "image": {
+          "type": "object",
+          "properties": {
+            "tag": {
+              "type": [
+                "string",
+                "number"
+              ]
+            }
+          }
+        },
+        "resources": {
+          "type": "object"
+        },
+        "deploymentContainer": {
+          "type": "object",
+          "properties": {
+            "command": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "livenessProbe": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "maxProperties": 0
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "port": {
+                      "type": "integer",
+                      "minimum": 1024,
+                      "maximum": 65535
+                    },
+                    "httpHeaders": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "value"
+                        ]
+                      }
+                    },
+                    "failureThreshold": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "initialDelaySeconds": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "periodSeconds": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "successThreshold": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "timeoutSeconds": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "failureThreshold",
+                    "initialDelaySeconds",
+                    "periodSeconds",
+                    "successThreshold",
+                    "timeoutSeconds"
+                  ]
+                }
+              ]
+            },
+            "readinessProbe": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "maxProperties": 0
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "port": {
+                      "type": "integer",
+                      "minimum": 1024,
+                      "maximum": 65535
+                    },
+                    "httpHeaders": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "value"
+                        ]
+                      }
+                    },
+                    "failureThreshold": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "initialDelaySeconds": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "periodSeconds": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "successThreshold": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "timeoutSeconds": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "failureThreshold",
+                    "initialDelaySeconds",
+                    "periodSeconds",
+                    "successThreshold",
+                    "timeoutSeconds"
+                  ]
+                }
+              ]
+            },
+            "startupProbe": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "maxProperties": 0
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "port": {
+                      "type": "integer",
+                      "minimum": 1024,
+                      "maximum": 65535
+                    },
+                    "httpHeaders": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "value"
+                        ]
+                      }
+                    },
+                    "failureThreshold": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "initialDelaySeconds": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "periodSeconds": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "successThreshold": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "timeoutSeconds": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "failureThreshold",
+                    "initialDelaySeconds",
+                    "periodSeconds",
+                    "successThreshold",
+                    "timeoutSeconds"
+                  ]
+                }
+              ]
+            },
+            "customLivenessProbe": {
+              "type": "object"
+            },
+            "customReadinessProbe": {
+              "type": "object"
+            },
+            "customStartupProbe": {
+              "type": "object"
+            }
+          }
+        },
+        "service": {
+          "type": "object",
+          "properties": {
+            "annotations": {
+              "type": "object",
+              "properties": {
+                "canary": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "control": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "autoscaling": {
+          "type": "object",
+          "properties": {
+            "minReplicas": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "maxReplicas": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1
+            },
+            "hpaName": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 63,
+              "description": "Overrides the name of the HPA KEDA generates (keda-hpa-<ScaledObject name>), which must fit in 63 characters."
+            }
+          }
+        },
+        "podDisruptionBudget": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "minAvailable": {
+              "description": "Integer or percentage, e.g. 1 or \"15%\". Mutually exclusive with maxUnavailable.",
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]+%$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "maxUnavailable": {
+              "description": "Integer or percentage, e.g. 1 or \"10%\". Mutually exclusive with minAvailable.",
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]+%$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "reverseProxy": {
+          "type": "object",
+          "properties": {
+            "enableAccessLogs": {
+              "type": "boolean"
+            },
+            "minUpstreams": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "replicaCount": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "minReadySeconds": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "terminationGracePeriodSeconds": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "preStopSleepSeconds": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "send_timeout": {
+              "type": "string",
+              "pattern": "^[0-9]+(ms|s|m|h|d)?$"
+            },
+            "proxy_connect_timeout": {
+              "type": "string",
+              "pattern": "^[0-9]+(ms|s|m|h|d)?$"
+            },
+            "proxy_send_timeout": {
+              "type": "string",
+              "pattern": "^[0-9]+(ms|s|m|h|d)?$"
+            },
+            "proxy_read_timeout": {
+              "type": "string",
+              "pattern": "^[0-9]+(ms|s|m|h|d)?$"
+            },
+            "clientBodyTimeout": {
+              "type": "string",
+              "pattern": "^[0-9]+(ms|s|m|h|d)?$"
+            },
+            "clientHeaderTimeout": {
+              "type": "string",
+              "pattern": "^[0-9]+(ms|s|m|h|d)?$"
+            },
+            "keepaliveTimeout": {
+              "type": "string",
+              "pattern": "^[0-9]+(ms|s|m|h|d)?$"
+            },
+            "clientMaxBodySize": {
+              "type": "string",
+              "pattern": "^[0-9]+[kKmMgG]?$"
+            },
+            "largeClientHeaderBuffers": {
+              "description": "Size of each of the 4 large header buffers, e.g. 8k.",
+              "type": "string",
+              "pattern": "^[0-9]+[kKmMgG]?$"
+            },
+            "livenessProbe": {
+              "type": "object",
+              "properties": {
+                "failureThreshold": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "initialDelaySeconds": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "periodSeconds": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "successThreshold": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "timeoutSeconds": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "readinessProbe": {
+              "type": "object",
+              "properties": {
+                "failureThreshold": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "initialDelaySeconds": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "periodSeconds": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "successThreshold": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "timeoutSeconds": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "startupProbe": {
+              "type": "object",
+              "properties": {
+                "failureThreshold": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "initialDelaySeconds": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "periodSeconds": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "successThreshold": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "timeoutSeconds": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "image": {
+              "type": "object",
+              "properties": {
+                "repository": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "tag": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                }
+              }
+            },
+            "resources": {
+              "type": "object"
+            },
+            "podDisruptionBudget": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "minAvailable": {
+                  "description": "Integer or percentage, e.g. 1 or \"15%\". Mutually exclusive with maxUnavailable.",
+                  "oneOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+%$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "maxUnavailable": {
+                  "description": "Integer or percentage, e.g. 1 or \"10%\". Mutually exclusive with minAvailable.",
+                  "oneOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+%$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "autoscaling": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "minReplicas": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "maxReplicas": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1
+                },
+                "metrics": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "Resource",
+                          "External",
+                          "Pods",
+                          "Object",
+                          "ContainerResource"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                }
+              }
+            },
+            "kedaScaling": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "migrating": {
+                  "type": "boolean"
+                },
+                "minReplicas": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "maxReplicas": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1
+                },
+                "hpaName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 63,
+                  "description": "Overrides the name of the HPA KEDA generates (keda-hpa-<ScaledObject name>), which must fit in 63 characters."
+                }
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "cloudsqlProxy": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "image": {
+          "type": "object",
+          "properties": {
+            "repository": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "instanceConnectionName": {
+          "type": "string",
+          "pattern": "^[^:]+:[^:]+:[^:]+$",
+          "description": "project:region:instance. Takes precedence over args and command."
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "command": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "resources": {
+          "type": "object"
+        },
+        "volume": {
+          "type": "string"
+        },
+        "env": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          }
+        },
+        "startupProbe": {
+          "type": "object"
+        },
+        "livenessProbe": {
+          "type": "object"
+        },
+        "readinessProbe": {
+          "type": "object"
+        },
+        "lifecycle": {
+          "type": "object"
+        },
+        "ports": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "migrationTemplate": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "command": {
+              "type": "string"
+            },
+            "tag": {
+              "type": [
+                "string",
+                "number"
+              ]
+            },
+            "instanceConnectionName": {
+              "type": "string"
+            },
+            "port": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            "secretName": {
+              "type": "string"
+            },
+            "ttlStrategy": {
+              "type": "object",
+              "properties": {
+                "secondsAfterCompletion": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "secondsAfterSuccess": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "secondsAfterFailure": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "secretsFetch": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "command": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "args": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "terminationGracePeriodSeconds": {
+      "description": "Whole shutdown budget, preStop hook included. Fallback when serviceGracefulRollout does not apply.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "preStopSleepSeconds": {
+      "description": "Seconds a Pod keeps serving after termination begins. Must stay below terminationGracePeriodSeconds.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "minReadySeconds": {
+      "description": "Seconds a new Pod must stay Ready before it counts as Available.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "strategy": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "RollingUpdate",
+            "Recreate"
+          ]
+        },
+        "rollingUpdate": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "maxSurge": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]+%$"
+                }
+              ]
+            },
+            "maxUnavailable": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]+%$"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "serviceGracefulRollout": {
+      "type": "object",
+      "description": "Timing used instead of the top-level values when both service.enabled and serviceGracefulRollout.enabled are true.",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "minReadySeconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "preStopSleepSeconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "terminationGracePeriodSeconds": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "autoscaling": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "minReplicas": {
+          "description": "Null lets the chart compute it: 2 when canary is enabled, otherwise 1.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "maxReplicas": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "metrics": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "Resource",
+                  "External",
+                  "Pods",
+                  "Object",
+                  "ContainerResource"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      },
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "enabled": {
+            "const": true
+          }
+        },
+        "required": [
+          "enabled"
+        ]
+      },
+      "then": {
+        "properties": {
+          "maxReplicas": {
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "hpaBehavior": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "behavior": {
+          "type": "object",
+          "description": "Standard HPA v2 behavior (scaleUp / scaleDown). Applies to the plain and KEDA-managed HPAs."
+        }
+      }
+    },
+    "kedaScaling": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "migrating": {
+          "type": "boolean",
+          "description": "Set true only in the PR that moves an existing Deployment off a static replicaCount, then remove it."
+        },
+        "minReplicas": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "maxReplicas": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "pollingInterval": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "description": "Seconds. Unset uses the KEDA default (30)."
+        },
+        "cooldownPeriod": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Seconds before scaling 1 -> 0. Unset uses the KEDA default (300)."
+        },
+        "fallback": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "failureThreshold": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "replicas": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
+        },
+        "hpaName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 63,
+          "description": "Overrides the name of the HPA KEDA generates (keda-hpa-<ScaledObject name>), which must fit in 63 characters."
+        },
+        "triggers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "minLength": 1,
+                "description": "KEDA scaler type, e.g. prometheus, cpu, cron, metrics-api."
+              },
+              "name": {
+                "type": "string"
+              },
+              "metricType": {
+                "type": "string",
+                "enum": [
+                  "AverageValue",
+                  "Value",
+                  "Utilization"
+                ]
+              },
+              "metadata": {
+                "type": "object"
+              },
+              "authenticationRef": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "TriggerAuthentication",
+                      "ClusterTriggerAuthentication"
+                    ]
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "metadata"
+            ]
+          }
+        }
+      }
+    },
+    "verticalPodAutoscaler": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        }
+      }
+    },
+    "podDisruptionBudget": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "minAvailable": {
+          "description": "Integer or percentage, e.g. 1 or \"15%\". Mutually exclusive with maxUnavailable.",
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "string",
+              "pattern": "^[0-9]+%$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "maxUnavailable": {
+          "description": "Integer or percentage, e.g. 1 or \"10%\". Mutually exclusive with minAvailable.",
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "string",
+              "pattern": "^[0-9]+%$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "podAnnotations": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "additionalLabels": {
+      "description": "Extra labels on the Deployment, Pods and Services (team, env, ...).",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "podSelectorLabelsOverride": {
+      "description": "Replaces the selector labels. Only for importing legacy Deployments.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "podSecurityContext": {
+      "type": "object"
+    },
+    "securityContext": {
+      "type": "object"
+    },
+    "resources": {
+      "type": "object",
+      "properties": {
+        "requests": {
+          "type": "object"
+        },
+        "limits": {
+          "type": "object"
+        }
+      }
+    },
+    "nodeSelector": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "tolerations": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "affinity": {
+      "type": "object"
+    },
+    "topologySpreadConstraints": {
+      "type": "object",
+      "properties": {
+        "zone": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "maxSkew": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "topologyKey": {
+              "type": "string",
+              "minLength": 1
+            },
+            "whenUnsatisfiable": {
+              "type": "string",
+              "enum": [
+                "ScheduleAnyway",
+                "DoNotSchedule"
+              ]
+            }
+          }
+        },
+        "node": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "maxSkew": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "topologyKey": {
+              "type": "string",
+              "minLength": 1
+            },
+            "whenUnsatisfiable": {
+              "type": "string",
+              "enum": [
+                "ScheduleAnyway",
+                "DoNotSchedule"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "customVolumes": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "volumes": {
+          "type": [
+            "array",
+            "object"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          }
+        },
+        "volumeMounts": {
+          "type": [
+            "array",
+            "object"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "mountPath": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "mountPath"
+            ]
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "enabled": {
+            "const": true
+          }
+        },
+        "required": [
+          "enabled"
+        ]
+      },
+      "then": {
+        "properties": {
+          "volumes": {
+            "type": "array"
+          },
+          "volumeMounts": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "volumes",
+          "volumeMounts"
+        ]
+      }
+    },
+    "env": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Environment variables rendered into the release's ConfigMap. Quote every value."
+    },
+    "configMapName": {
+      "type": "string"
+    },
+    "existingConfigMapName": {
+      "type": "string"
+    },
+    "existingConfigMapMount": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "configMaps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "mountPath": {
+                "type": "string",
+                "minLength": 1
+              },
+              "subPath": {
+                "type": "string"
+              },
+              "defaultMode": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 511,
+                "description": "File mode in decimal, e.g. 420 for 0644."
+              }
+            },
+            "required": [
+              "name",
+              "mountPath"
+            ]
+          }
+        }
+      }
+    },
+    "createSecret": {
+      "type": "boolean"
+    },
+    "createSecretName": {
+      "type": "string"
+    },
+    "existingSecretName": {
+      "type": "string"
+    },
+    "existingSecretMount": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "secrets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "mountPath": {
+                "type": "string",
+                "minLength": 1
+              },
+              "subPath": {
+                "type": "string"
+              },
+              "defaultMode": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 511,
+                "description": "File mode in decimal, e.g. 420 for 0644."
+              }
+            },
+            "required": [
+              "name",
+              "mountPath"
+            ]
+          }
+        }
+      }
+    },
+    "customConfig": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "File name to file contents."
+        }
+      }
+    },
+    "failOnMissingLocalSecrets": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "secretsFetch": {
+          "type": "object",
+          "properties": {
+            "command": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
     },
     "cloudArmor": {
       "type": "object",
@@ -353,256 +2131,6 @@
       ],
       "additionalProperties": false
     },
-    "initContainer": {
-      "type": "object",
-      "properties": {
-        "enabled": {
-          "type": "boolean",
-          "default": false
-        },
-        "name": {
-          "type": "string"
-        },
-        "image": {
-          "type": "string"
-        },
-        "command": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        }
-      },
-      "if": {
-        "properties": {
-          "enabled": {
-            "const": true
-          }
-        }
-      },
-      "then": {
-        "required": [
-          "name",
-          "image",
-          "command"
-        ]
-      }
-    },
-    "deploymentContainer": {
-      "type": "object",
-      "properties": {
-        "command": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "args": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "port": {
-          "type": "integer",
-          "minimum": 1024,
-          "maximum": 65535
-        },
-        "livenessProbe": {
-          "type": "object",
-          "properties": {
-            "path": {
-              "type": "string"
-            },
-            "port": {
-              "type": "integer",
-              "minimum": 1024,
-              "maximum": 65535
-            },
-            "httpHeaders": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string"
-                  },
-                  "value": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "name",
-                  "value"
-                ]
-              }
-            },
-            "failureThreshold": {
-              "type": "integer",
-              "minimum": 1
-            },
-            "initialDelaySeconds": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "periodSeconds": {
-              "type": "integer",
-              "minimum": 1
-            },
-            "successThreshold": {
-              "type": "integer",
-              "minimum": 1
-            },
-            "timeoutSeconds": {
-              "type": "integer",
-              "minimum": 1
-            }
-          },
-          "required": [
-            "path",
-            "failureThreshold",
-            "initialDelaySeconds",
-            "periodSeconds",
-            "successThreshold",
-            "timeoutSeconds"
-          ]
-        },
-        "readinessProbe": {
-          "type": "object",
-          "properties": {
-            "path": {
-              "type": "string"
-            },
-            "port": {
-              "type": "integer",
-              "minimum": 1024,
-              "maximum": 65535
-            },
-            "httpHeaders": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string"
-                  },
-                  "value": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "name",
-                  "value"
-                ]
-              }
-            },
-            "failureThreshold": {
-              "type": "integer",
-              "minimum": 1
-            },
-            "initialDelaySeconds": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "periodSeconds": {
-              "type": "integer",
-              "minimum": 1
-            },
-            "successThreshold": {
-              "type": "integer",
-              "minimum": 1
-            },
-            "timeoutSeconds": {
-              "type": "integer",
-              "minimum": 1
-            }
-          },
-          "required": [
-            "path",
-            "failureThreshold",
-            "initialDelaySeconds",
-            "periodSeconds",
-            "successThreshold",
-            "timeoutSeconds"
-          ]
-        },
-        "startupProbe": {
-          "type": "object",
-          "properties": {
-            "path": {
-              "type": "string"
-            },
-            "port": {
-              "type": "integer",
-              "minimum": 1024,
-              "maximum": 65535
-            },
-            "httpHeaders": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string"
-                  },
-                  "value": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "name",
-                  "value"
-                ]
-              }
-            },
-            "failureThreshold": {
-              "type": "integer",
-              "minimum": 1
-            },
-            "initialDelaySeconds": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "periodSeconds": {
-              "type": "integer",
-              "minimum": 1
-            },
-            "successThreshold": {
-              "type": "integer",
-              "minimum": 1
-            },
-            "timeoutSeconds": {
-              "type": "integer",
-              "minimum": 1
-            }
-          },
-          "required": [
-            "path",
-            "failureThreshold",
-            "initialDelaySeconds",
-            "periodSeconds",
-            "successThreshold",
-            "timeoutSeconds"
-          ]
-        },
-        "customLivenessProbe": {
-          "type": "object"
-        },
-        "customReadinessProbe": {
-          "type": "object"
-        },
-        "customStartupProbe": {
-          "type": "object"
-        },
-        "lifecycle": {
-          "type": "object"
-        }
-      },
-      "additionalProperties": false,
-      "required": [
-        "port"
-      ]
-    },
     "ingress": {
       "type": "object",
       "properties": {
@@ -614,7 +2142,86 @@
           "type": "array",
           "items": {
             "type": "object",
-            "properties": {}
+            "properties": {
+              "host": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": "string",
+                "description": "Ingress name. Generated from host when unset."
+              },
+              "annotations": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "paths": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "pathType": {
+                      "type": "string",
+                      "enum": [
+                        "ImplementationSpecific",
+                        "Prefix",
+                        "Exact"
+                      ]
+                    },
+                    "backend": {
+                      "type": "object",
+                      "properties": {
+                        "service": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "port": {
+                              "type": "object",
+                              "properties": {
+                                "number": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 65535
+                                }
+                              },
+                              "required": [
+                                "number"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "port"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "service"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "backend"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "host",
+              "paths"
+            ]
           },
           "default": []
         },
@@ -622,7 +2229,17 @@
           "type": "array",
           "items": {
             "type": "object",
-            "properties": {}
+            "properties": {
+              "secretName": {
+                "type": "string"
+              },
+              "hosts": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "default": []
         }
@@ -632,6 +2249,33 @@
     "service": {
       "type": "object",
       "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string",
+          "description": "Service name. Generated from the release when unset."
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "ClusterIP",
+            "NodePort",
+            "LoadBalancer",
+            "ExternalName"
+          ]
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "annotations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
         "appProtocol": {
           "type": "string",
           "description": "Application protocol for the Service port (spec.ports[].appProtocol), e.g. kubernetes.io/h2c, kubernetes.io/ws or HTTP2. Not supported with canary.enabled: true (rendering fails)."
@@ -706,7 +2350,24 @@
             ]
           }
         }
-      }
+      },
+      "additionalProperties": false
+    },
+    "customLivenessProbe": {
+      "not": {},
+      "description": "Not read at the top level. Use deploymentContainer.customLivenessProbe."
+    },
+    "customReadinessProbe": {
+      "not": {},
+      "description": "Not read at the top level. Use deploymentContainer.customReadinessProbe."
+    },
+    "customStartupProbe": {
+      "not": {},
+      "description": "Not read at the top level. Use deploymentContainer.customStartupProbe."
+    },
+    "gatewayapi": {
+      "not": {},
+      "description": "Belongs to the gatewayapi chart, not common. Configure it on that dependency."
     }
   }
 }

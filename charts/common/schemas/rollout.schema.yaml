@@ -1,0 +1,56 @@
+# Rollout and shutdown timing. Cross-field rules (preStopSleepSeconds below
+# terminationGracePeriodSeconds) are enforced while rendering by
+# common.validateDrainBudget in templates/_helpers.tpl, not here: the schema cannot
+# tell which of the top-level, serviceGracefulRollout or reverse proxy values apply.
+
+$schema: "http://json-schema.org/draft-07/schema#"
+type: object
+definitions:
+  seconds:
+    type: integer
+    minimum: 0
+  intOrPercent:
+    oneOf:
+      - type: integer
+        minimum: 0
+      - type: string
+        pattern: "^[0-9]+%$"
+properties:
+  terminationGracePeriodSeconds:
+    $ref: "#/definitions/seconds"
+    description: Whole shutdown budget, preStop hook included. Fallback when serviceGracefulRollout does not apply.
+  preStopSleepSeconds:
+    $ref: "#/definitions/seconds"
+    description: Seconds a Pod keeps serving after termination begins. Must stay below terminationGracePeriodSeconds.
+  minReadySeconds:
+    $ref: "#/definitions/seconds"
+    description: Seconds a new Pod must stay Ready before it counts as Available.
+
+  strategy:
+    type: object
+    properties:
+      type:
+        type: string
+        enum: [RollingUpdate, Recreate]
+      rollingUpdate:
+        type: [object, "null"]
+        properties:
+          maxSurge:
+            $ref: "#/definitions/intOrPercent"
+          maxUnavailable:
+            $ref: "#/definitions/intOrPercent"
+
+  serviceGracefulRollout:
+    type: object
+    description: >-
+      Timing used instead of the top-level values when both service.enabled and
+      serviceGracefulRollout.enabled are true.
+    properties:
+      enabled:
+        type: boolean
+      minReadySeconds:
+        $ref: "#/definitions/seconds"
+      preStopSleepSeconds:
+        $ref: "#/definitions/seconds"
+      terminationGracePeriodSeconds:
+        $ref: "#/definitions/seconds"

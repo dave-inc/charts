@@ -1,0 +1,96 @@
+$schema: "http://json-schema.org/draft-07/schema#"
+type: object
+definitions:
+  stringList:
+    type: array
+    items:
+      type: string
+  ttlSeconds:
+    type: integer
+    minimum: 0
+properties:
+  cloudsqlProxy:
+    type: object
+    properties:
+      enabled:
+        type: boolean
+      name:
+        type: string
+        minLength: 1
+      image:
+        type: object
+        properties:
+          repository:
+            type: string
+            minLength: 1
+      instanceConnectionName:
+        type: string
+        pattern: "^[^:]+:[^:]+:[^:]+$"
+        description: project:region:instance. Takes precedence over args and command.
+      args:
+        $ref: "#/definitions/stringList"
+      command:
+        $ref: "#/definitions/stringList"
+      resources:
+        type: object
+      volume:
+        type: string
+      env:
+        type: array
+        items:
+          type: object
+          properties:
+            name:
+              type: string
+          required: [name]
+      startupProbe:
+        type: object
+      livenessProbe:
+        type: object
+      readinessProbe:
+        type: object
+      lifecycle:
+        type: object
+      ports:
+        type: array
+        items:
+          type: object
+
+      migrationTemplate:
+        type: object
+        properties:
+          enabled:
+            type: boolean
+          command:
+            type: string
+          tag:
+            type: [string, number]
+          instanceConnectionName:
+            type: string
+          port:
+            type: integer
+            minimum: 1
+            maximum: 65535
+          secretName:
+            type: string
+          ttlStrategy:
+            type: object
+            properties:
+              secondsAfterCompletion:
+                $ref: "#/definitions/ttlSeconds"
+              secondsAfterSuccess:
+                $ref: "#/definitions/ttlSeconds"
+              secondsAfterFailure:
+                $ref: "#/definitions/ttlSeconds"
+          secretsFetch:
+            type: object
+            properties:
+              enabled:
+                type: boolean
+              command:
+                $ref: "#/definitions/stringList"
+              args:
+                $ref: "#/definitions/stringList"
+    # Closed: keys such as nativeSidecar or socketpathEnvName are not implemented by
+    # this chart and used to be ignored without a word.
+    additionalProperties: false

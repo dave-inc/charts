@@ -1,0 +1,100 @@
+# Pod-level settings. Kubernetes objects passed straight through to the Pod spec
+# (resources, affinity, securityContext, ...) are only type-checked here; the API server
+# validates their contents.
+
+$schema: "http://json-schema.org/draft-07/schema#"
+type: object
+definitions:
+  stringMap:
+    type: object
+    additionalProperties:
+      type: string
+  topologySpread:
+    type: object
+    properties:
+      enabled:
+        type: boolean
+      maxSkew:
+        type: integer
+        minimum: 1
+      topologyKey:
+        type: string
+        minLength: 1
+      whenUnsatisfiable:
+        type: string
+        enum: [ScheduleAnyway, DoNotSchedule]
+properties:
+  podAnnotations:
+    $ref: "#/definitions/stringMap"
+  additionalLabels:
+    $ref: "#/definitions/stringMap"
+    description: Extra labels on the Deployment, Pods and Services (team, env, ...).
+  podSelectorLabelsOverride:
+    $ref: "#/definitions/stringMap"
+    description: Replaces the selector labels. Only for importing legacy Deployments.
+
+  podSecurityContext:
+    type: object
+  securityContext:
+    type: object
+  resources:
+    type: object
+    properties:
+      requests:
+        type: object
+      limits:
+        type: object
+  nodeSelector:
+    $ref: "#/definitions/stringMap"
+  tolerations:
+    type: array
+    items:
+      type: object
+  affinity:
+    type: object
+
+  topologySpreadConstraints:
+    type: object
+    properties:
+      zone:
+        $ref: "#/definitions/topologySpread"
+      node:
+        $ref: "#/definitions/topologySpread"
+
+  # volumes and volumeMounts default to {} but are rendered with toYaml inside a list,
+  # so once enabled they must be lists or the Pod spec is malformed.
+  customVolumes:
+    type: object
+    properties:
+      enabled:
+        type: boolean
+      volumes:
+        type: [array, object]
+        items:
+          type: object
+          properties:
+            name:
+              type: string
+          required: [name]
+      volumeMounts:
+        type: [array, object]
+        items:
+          type: object
+          properties:
+            name:
+              type: string
+            mountPath:
+              type: string
+          required: [name, mountPath]
+    if:
+      properties:
+        enabled:
+          const: true
+      required: [enabled]
+    then:
+      properties:
+        volumes:
+          type: array
+        volumeMounts:
+          type: array
+      required: [volumes, volumeMounts]
