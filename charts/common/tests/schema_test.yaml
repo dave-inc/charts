@@ -195,6 +195,7 @@ tests:
     set:
       cloudsqlProxy:
         enabled: true
+        instanceConnectionName: project:us-central1:instance
         nativeSidecar: true
     asserts:
       - isKind:
