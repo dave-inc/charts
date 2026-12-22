@@ -41,6 +41,24 @@ set:
     team: platform
     env: staging
 tests:
+  - it: pins app and secrets preflight images without changing version labels
+    set:
+      image.digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      failOnMissingLocalSecrets.enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: example-repo/example-app:v1.2.3@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      - equal:
+          path: spec.template.spec.initContainers[0].image
+          value: example-repo/example-app:v1.2.3@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      - equal:
+          path: metadata.labels["tags.datadoghq.com/version"]
+          value: v1.2.3
+      - equal:
+          path: spec.template.metadata.labels["tags.datadoghq.com/version"]
+          value: v1.2.3
+
   - it: renders the container image, port, args and resources
     asserts:
       - isKind:

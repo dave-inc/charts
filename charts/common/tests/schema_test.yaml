@@ -76,6 +76,20 @@ tests:
       - failedTemplate:
           errorPattern: "pullPolicy"
 
+  - it: rejects a truncated image digest
+    set:
+      image.digest: sha256:abcd
+    asserts:
+      - failedTemplate:
+          errorPattern: "digest"
+
+  - it: rejects an invalid canary image digest even when the canary is off
+    set:
+      canary.image.digest: not-a-digest
+    asserts:
+      - failedTemplate:
+          errorPattern: "digest"
+
   - it: rejects a canary weight above 100
     set:
       canary:

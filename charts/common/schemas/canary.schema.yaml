@@ -68,6 +68,8 @@ properties:
         properties:
           tag:
             type: [string, number]
+          digest:
+            $ref: "./image.schema.yaml#/properties/image/properties/digest"
 
       resources:
         type: object

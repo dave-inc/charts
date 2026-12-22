@@ -7,6 +7,17 @@ Expand the name of the chart.
 {{- default .Release.Name ( required ".Values.name is missing, this can be caused by a mismatch in chart alias reference" .Values.name ) | trunc 63 | trimSuffix "-" }}
 {{- end }}
 
+{{/* The digest belongs in the pull reference, never in version labels. */}}
+{{- define "common.applicationImage" -}}
+{{- printf "%s:%v" .repository .tag -}}
+{{- if not (kindIs "invalid" .digest) -}}
+  {{- if not (regexMatch "^sha256:[0-9a-f]{64}$" (toString .digest)) -}}
+    {{- fail "image.digest must be sha256: followed by 64 lowercase hex characters" -}}
+  {{- end -}}
+  {{- printf "@%s" .digest -}}
+{{- end -}}
+{{- end -}}
+
 {{/*
 Canary common name
 */}}

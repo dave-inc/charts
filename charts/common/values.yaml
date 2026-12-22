@@ -140,6 +140,8 @@ image:
   pullPolicy: Always
   # Overrides the image tag whose default is the chart appVersion.
   tag: latest
+  # Optional SHA-256 pin. Keep the tag separate for Datadog labels.
+  # digest: "sha256:<64 lowercase hex characters>"
 
 imagePullSecrets: []
 
@@ -465,6 +467,7 @@ canary:
   # weight: 5
   # image:
   #  tag: ""
+  #  digest: "sha256:<64 lowercase hex characters>" # Required for a different tag when the control image is pinned.
 
 ingress:
   enabled: false

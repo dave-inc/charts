@@ -12,6 +12,10 @@ properties:
       tag:
         type: [string, number]
         description: Image tag. Defaults to the chart appVersion when empty.
+      digest:
+        type: string
+        pattern: "^sha256:[0-9a-f]{64}$"
+        description: Pin the image by SHA-256 without changing the version label.
       pullPolicy:
         type: string
         enum: [Always, IfNotPresent, Never]

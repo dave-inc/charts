@@ -8,10 +8,15 @@
 .Values.customConfig.enabled
 .Values.customVolumes.enabled
 ) -}}
-{{- $imageTag := .Values.image.tag   }}
-{{- if and .Values.canary.image .Values.canary.image.tag }}
-{{- $imageTag = .Values.canary.image.tag }}
+{{- $canaryImage := .Values.canary.image | default dict }}
+{{- $imageTag := default .Values.image.tag $canaryImage.tag }}
+{{- $digest := .Values.image.digest }}
+{{- if hasKey $canaryImage "digest" }}
+  {{- $digest = $canaryImage.digest }}
+{{- else if and $digest (ne (toString $imageTag) (toString .Values.image.tag)) }}
+  {{- fail "canary.image.digest is required when overriding a pinned image tag" }}
 {{- end }}
+{{- $appImage := include "common.applicationImage" (dict "repository" .Values.image.repository "tag" $imageTag "digest" $digest) }}
 {{- /* Not coalesce: it treats 0 as empty, which would silently ignore an explicit
 canary.replicaCount of 0 meant to park the canary with no Pods. */}}
 {{- $canaryReplicas := .Values.replicaCount }}
@@ -115,7 +120,7 @@ regardless of what KEDA had scaled it to. */}}
         {{- if .Values.failOnMissingLocalSecrets.enabled }}
         - name: check-local-secrets
           {{/* Reusing the main container's image is done on purpose */}}
-          image: "{{ .Values.image.repository }}:{{ $imageTag }}"
+          image: {{ $appImage | quote }}
           command: {{ toYaml .Values.failOnMissingLocalSecrets.secretsFetch.command | nindent 12}}
           args: {{ toYaml .Values.failOnMissingLocalSecrets.secretsFetch.args | nindent 12}}
           env:
@@ -127,7 +132,7 @@ regardless of what KEDA had scaled it to. */}}
         - name: {{ include "common.name" . }}
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
-          image: "{{ .Values.image.repository }}:{{ $imageTag }}"
+          image: {{ $appImage | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
             - name: http

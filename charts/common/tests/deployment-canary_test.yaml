@@ -1,0 +1,40 @@
+suite: Canary image pins
+templates:
+  - deployment-canary.yaml
+values:
+  - ./fixtures/minimal-values.yaml
+set:
+  image:
+    repository: example-repo/example-app
+    tag: control
+    digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  canary.enabled: true
+  failOnMissingLocalSecrets.enabled: true
+tests:
+  - it: inherits the pin when using the control image
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: example-repo/example-app:control@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+  - it: uses a separate pin and keeps the canary label tag-only
+    set:
+      canary.image.tag: candidate
+      canary.image.digest: sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: example-repo/example-app:candidate@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+      - equal:
+          path: spec.template.spec.initContainers[0].image
+          value: example-repo/example-app:candidate@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+      - equal:
+          path: spec.template.metadata.labels["tags.datadoghq.com/version"]
+          value: candidate
+
+  - it: rejects a different tag without its own pin
+    set:
+      canary.image.tag: candidate
+    asserts:
+      - failedTemplate:
+          errorMessage: canary.image.digest is required when overriding a pinned image tag
