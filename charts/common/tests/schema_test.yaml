@@ -191,13 +191,22 @@ tests:
       - failedTemplate:
           errorPattern: "additional properties 'targetPort' not allowed"
 
-  - it: rejects cloudsqlProxy.nativeSidecar
+  - it: accepts cloudsqlProxy.nativeSidecar
     set:
       cloudsqlProxy:
+        enabled: true
         nativeSidecar: true
     asserts:
+      - isKind:
+          of: Deployment
+
+  - it: rejects a non-boolean cloudsqlProxy.nativeSidecar
+    set:
+      cloudsqlProxy:
+        nativeSidecar: "yes"
+    asserts:
       - failedTemplate:
-          errorPattern: "additional properties 'nativeSidecar' not allowed"
+          errorPattern: "nativeSidecar"
 
   - it: rejects cloudsqlProxy.socketpathEnvName
     set:
