@@ -17,6 +17,10 @@ and backend policies.
   configured.
 - [custom-path-match](./custom-path-match.yaml): An example that restricts
   routing to requests matching a path prefix, with an HTTP health check policy.
+- [url-rewrite](./url-rewrite.yaml): An example that strips a path prefix
+  (`/v2`) before forwarding to the backend via a `URLRewrite` filter with
+  `ReplacePrefixMatch`. This replaces the ingress-nginx `rewrite-target`
+  annotation. Also covers `ReplaceFullPath` and hostname rewrites.
 - [gcpbackendpolicies](./gcpbackendpolicies.yaml): How to set a custom timeout
   and connection-draining timeout. An example that attaches a GCPBackendPolicy
   to a backend Service to configure backend-service settings (here, the response

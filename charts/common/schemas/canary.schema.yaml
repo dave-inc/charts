@@ -1,0 +1,220 @@
+# Canary deployment: the canary tier, its control tier and the nginx reverse proxy that
+# splits traffic between them. Every field here is an override; anything left unset is
+# inherited from the top-level value of the same name.
+
+$schema: "http://json-schema.org/draft-07/schema#"
+type: object
+definitions:
+  # An override probe replaces the base one wholesale; {} means "inherit".
+  probeOverride:
+    anyOf:
+      - type: object
+        maxProperties: 0
+      - $ref: "./deploymentContainer.schema.yaml#/definitions/probe"
+
+  seconds:
+    type: [integer, "null"]
+    minimum: 0
+
+  # nginx time value, e.g. 30s, 5m, 500ms.
+  nginxTime:
+    type: string
+    pattern: "^[0-9]+(ms|s|m|h|d)?$"
+
+  # nginx size value, e.g. 8k, 50m.
+  nginxSize:
+    type: string
+    pattern: "^[0-9]+[kKmMgG]?$"
+
+  # The reverse proxy probes are httpGet against a fixed path and port; only the timing
+  # is configurable.
+  rproxyProbe:
+    type: object
+    properties:
+      failureThreshold:
+        type: integer
+        minimum: 1
+      initialDelaySeconds:
+        type: integer
+        minimum: 0
+      periodSeconds:
+        type: integer
+        minimum: 1
+      successThreshold:
+        type: integer
+        minimum: 1
+      timeoutSeconds:
+        type: integer
+        minimum: 1
+
+properties:
+  canary:
+    type: object
+    properties:
+      enabled:
+        type: boolean
+      weight:
+        type: integer
+        minimum: 0
+        maximum: 100
+        description: Percentage of traffic sent to the canary; the rest goes to control.
+      replicaCount:
+        type: [integer, "null"]
+        minimum: 0
+        description: Canary Pods when autoscaling is off. Unset inherits replicaCount.
+
+      image:
+        type: object
+        properties:
+          tag:
+            type: [string, number]
+
+      resources:
+        type: object
+
+      deploymentContainer:
+        type: object
+        properties:
+          command:
+            type: array
+            items:
+              type: string
+          args:
+            type: array
+            items:
+              type: string
+          livenessProbe:
+            $ref: "#/definitions/probeOverride"
+          readinessProbe:
+            $ref: "#/definitions/probeOverride"
+          startupProbe:
+            $ref: "#/definitions/probeOverride"
+          customLivenessProbe:
+            type: object
+          customReadinessProbe:
+            type: object
+          customStartupProbe:
+            type: object
+
+      service:
+        type: object
+        properties:
+          annotations:
+            type: object
+            properties:
+              canary:
+                type: [object, "null"]
+                additionalProperties:
+                  type: string
+              control:
+                type: [object, "null"]
+                additionalProperties:
+                  type: string
+
+      autoscaling:
+        type: object
+        properties:
+          minReplicas:
+            $ref: "./scaling.schema.yaml#/definitions/nullableReplicas"
+          maxReplicas:
+            type: [integer, "null"]
+            minimum: 1
+          hpaName:
+            $ref: "./scaling.schema.yaml#/definitions/hpaName"
+
+      podDisruptionBudget:
+        $ref: "./podDisruptionBudget.schema.yaml#/definitions/pdb"
+
+      reverseProxy:
+        type: object
+        properties:
+          enableAccessLogs:
+            type: boolean
+          minUpstreams:
+            type: integer
+            minimum: 1
+          replicaCount:
+            type: [integer, "null"]
+            minimum: 0
+
+          # Timing overrides. Unlike minReadySeconds and preStopSleepSeconds, a
+          # terminationGracePeriodSeconds of 0 is rendered literally and SIGKILLs at once.
+          minReadySeconds:
+            $ref: "#/definitions/seconds"
+          terminationGracePeriodSeconds:
+            $ref: "#/definitions/seconds"
+          preStopSleepSeconds:
+            $ref: "#/definitions/seconds"
+
+          send_timeout:
+            $ref: "#/definitions/nginxTime"
+          proxy_connect_timeout:
+            $ref: "#/definitions/nginxTime"
+          proxy_send_timeout:
+            $ref: "#/definitions/nginxTime"
+          proxy_read_timeout:
+            $ref: "#/definitions/nginxTime"
+          clientBodyTimeout:
+            $ref: "#/definitions/nginxTime"
+          clientHeaderTimeout:
+            $ref: "#/definitions/nginxTime"
+          keepaliveTimeout:
+            $ref: "#/definitions/nginxTime"
+          clientMaxBodySize:
+            $ref: "#/definitions/nginxSize"
+          largeClientHeaderBuffers:
+            $ref: "#/definitions/nginxSize"
+            description: Size of each of the 4 large header buffers, e.g. 8k.
+
+          livenessProbe:
+            $ref: "#/definitions/rproxyProbe"
+          readinessProbe:
+            $ref: "#/definitions/rproxyProbe"
+          startupProbe:
+            $ref: "#/definitions/rproxyProbe"
+
+          image:
+            type: object
+            properties:
+              repository:
+                type: string
+                minLength: 1
+              tag:
+                type: [string, number]
+
+          resources:
+            type: object
+
+          podDisruptionBudget:
+            $ref: "./podDisruptionBudget.schema.yaml#/definitions/pdb"
+
+          autoscaling:
+            type: object
+            properties:
+              enabled:
+                type: boolean
+              minReplicas:
+                $ref: "./scaling.schema.yaml#/definitions/nullableReplicas"
+              maxReplicas:
+                type: [integer, "null"]
+                minimum: 1
+              metrics:
+                $ref: "./scaling.schema.yaml#/definitions/metrics"
+
+          kedaScaling:
+            type: object
+            properties:
+              enabled:
+                type: boolean
+              migrating:
+                type: boolean
+              minReplicas:
+                $ref: "./scaling.schema.yaml#/definitions/nullableReplicas"
+              maxReplicas:
+                type: [integer, "null"]
+                minimum: 1
+              hpaName:
+                $ref: "./scaling.schema.yaml#/definitions/hpaName"
+        # Closed: replica bounds live under autoscaling or kedaScaling, so a bare
+        # reverseProxy.minReplicas was silently ignored.
+        additionalProperties: false

@@ -293,3 +293,29 @@ routes:
 #            # At least one of `request` or `backendRequest` must be set.
 #            request: 30s
 #            backendRequest: 10s
+
+## URL rewrite example: strip the `/v2` prefix before forwarding, so `/v2/users`
+## reaches the backend as `/users`. ReplacePrefixMatch requires every match in
+## the rule to be PathPrefix. Alternatively, use `type: ReplaceFullPath` with
+## `replaceFullPath`, and/or `urlRewrite.hostname` to rewrite the Host header.
+## A rule cannot combine URLRewrite with RequestRedirect.
+#  - name: example-service
+#    spec:
+#      hostnames:
+#        - example-service.trydave.com
+#      parentRefs:
+#        - name: default
+#      rules:
+#        - backendRefs:
+#            - name: example-service
+#              port: 80
+#          matches:
+#            - path:
+#                type: PathPrefix
+#                value: /v2
+#          filters:
+#            - type: URLRewrite
+#              urlRewrite:
+#                path:
+#                  type: ReplacePrefixMatch
+#                  replacePrefixMatch: /

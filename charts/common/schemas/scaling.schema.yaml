@@ -1,0 +1,140 @@
+# Autoscaling: the plain HPA (autoscaling, hpaBehavior), KEDA (kedaScaling) and the VPA.
+# The definitions here are reused by canary.schema.yaml for the canary and reverse proxy
+# tiers, which accept the same fields as overrides.
+
+$schema: "http://json-schema.org/draft-07/schema#"
+type: object
+definitions:
+  nullableReplicas:
+    type: [integer, "null"]
+    minimum: 0
+
+  hpaName:
+    type: [string, "null"]
+    maxLength: 63
+    description: >-
+      Overrides the name of the HPA KEDA generates (keda-hpa-<ScaledObject name>), which
+      must fit in 63 characters.
+
+  # HPA v2 metric specs. Only the discriminator is checked; the rest is the Kubernetes API.
+  metrics:
+    type: array
+    items:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [Resource, External, Pods, Object, ContainerResource]
+      required: [type]
+
+  autoscaling:
+    type: object
+    properties:
+      enabled:
+        type: boolean
+      minReplicas:
+        $ref: "#/definitions/nullableReplicas"
+        description: >-
+          Null lets the chart compute it: 2 when canary is enabled, otherwise 1.
+      maxReplicas:
+        type: integer
+        minimum: 0
+      metrics:
+        $ref: "#/definitions/metrics"
+    # Closed: HPA scaling behaviour belongs in hpaBehavior.behavior, not
+    # autoscaling.behavior, which was silently ignored.
+    additionalProperties: false
+    # An HPA needs maxReplicas >= 1. Disabled releases sometimes park it at 0.
+    if:
+      properties:
+        enabled:
+          const: true
+      required: [enabled]
+    then:
+      properties:
+        maxReplicas:
+          minimum: 1
+
+  kedaTriggers:
+    type: array
+    items:
+      type: object
+      properties:
+        type:
+          type: string
+          minLength: 1
+          description: KEDA scaler type, e.g. prometheus, cpu, cron, metrics-api.
+        name:
+          type: string
+        metricType:
+          type: string
+          enum: [AverageValue, Value, Utilization]
+        metadata:
+          type: object
+        authenticationRef:
+          type: object
+          properties:
+            name:
+              type: string
+            kind:
+              type: string
+              enum: [TriggerAuthentication, ClusterTriggerAuthentication]
+          required: [name]
+      required: [type, metadata]
+
+properties:
+  autoscaling:
+    $ref: "#/definitions/autoscaling"
+
+  hpaBehavior:
+    type: object
+    properties:
+      enabled:
+        type: boolean
+      behavior:
+        type: object
+        description: Standard HPA v2 behavior (scaleUp / scaleDown). Applies to the plain and KEDA-managed HPAs.
+
+  kedaScaling:
+    type: object
+    properties:
+      enabled:
+        type: boolean
+      migrating:
+        type: boolean
+        description: >-
+          Set true only in the PR that moves an existing Deployment off a static
+          replicaCount, then remove it.
+      minReplicas:
+        $ref: "#/definitions/nullableReplicas"
+      maxReplicas:
+        type: [integer, "null"]
+        minimum: 1
+      pollingInterval:
+        type: [integer, "null"]
+        minimum: 1
+        description: Seconds. Unset uses the KEDA default (30).
+      cooldownPeriod:
+        type: [integer, "null"]
+        minimum: 0
+        description: Seconds before scaling 1 -> 0. Unset uses the KEDA default (300).
+      fallback:
+        type: object
+        properties:
+          enabled:
+            type: boolean
+          failureThreshold:
+            type: integer
+            minimum: 1
+          replicas:
+            $ref: "#/definitions/nullableReplicas"
+      hpaName:
+        $ref: "#/definitions/hpaName"
+      triggers:
+        $ref: "#/definitions/kedaTriggers"
+
+  verticalPodAutoscaler:
+    type: object
+    properties:
+      enabled:
+        type: boolean

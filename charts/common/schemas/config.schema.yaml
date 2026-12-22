@@ -1,0 +1,94 @@
+# Environment, ConfigMaps, Secrets and the files mounted from them.
+
+$schema: "http://json-schema.org/draft-07/schema#"
+type: object
+definitions:
+  stringList:
+    type: array
+    items:
+      type: string
+  mount:
+    type: object
+    properties:
+      name:
+        type: string
+        minLength: 1
+      mountPath:
+        type: string
+        minLength: 1
+      subPath:
+        type: string
+      defaultMode:
+        type: integer
+        minimum: 0
+        maximum: 511
+        description: File mode in decimal, e.g. 420 for 0644.
+    required: [name, mountPath]
+properties:
+  # Rendered as ConfigMap data, which only holds strings. A bare number or boolean
+  # renders unquoted and the API server rejects the ConfigMap, so it is caught here.
+  env:
+    type: object
+    additionalProperties:
+      type: string
+    description: Environment variables rendered into the release's ConfigMap. Quote every value.
+
+  configMapName:
+    type: string
+  existingConfigMapName:
+    type: string
+
+  existingConfigMapMount:
+    type: object
+    properties:
+      enabled:
+        type: boolean
+      configMaps:
+        type: array
+        items:
+          $ref: "#/definitions/mount"
+
+  createSecret:
+    type: boolean
+  createSecretName:
+    type: string
+  existingSecretName:
+    type: string
+
+  existingSecretMount:
+    type: object
+    properties:
+      enabled:
+        type: boolean
+      secrets:
+        type: array
+        items:
+          $ref: "#/definitions/mount"
+
+  customConfig:
+    type: object
+    properties:
+      enabled:
+        type: boolean
+      name:
+        type: string
+      path:
+        type: string
+      data:
+        type: object
+        additionalProperties:
+          type: string
+        description: File name to file contents.
+
+  failOnMissingLocalSecrets:
+    type: object
+    properties:
+      enabled:
+        type: boolean
+      secretsFetch:
+        type: object
+        properties:
+          command:
+            $ref: "#/definitions/stringList"
+          args:
+            $ref: "#/definitions/stringList"

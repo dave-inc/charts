@@ -76,14 +76,44 @@ spec:
             value: {{ $.Values.routes.default.spec.rule.match.path.value }}
       {{- end }}
       {{- if .filters }}
+      {{- $rule := . }}
+      {{- $filterTypes := list }}
+      {{- range .filters }}
+      {{- $filterTypes = append $filterTypes (.type | default $.Values.routes.default.spec.rule.filter.type) }}
+      {{- end }}
+      {{- if and (has "RequestRedirect" $filterTypes) (has "URLRewrite" $filterTypes) }}
+      {{- fail (printf "Route '%s': a rule cannot combine RequestRedirect and URLRewrite filters" $routeDefinition.name) }}
+      {{- end }}
       filters:
         {{- range .filters }}
-        - type: {{ .type | default $.Values.routes.default.spec.rule.filter.type }}
-          {{- if (eq (default $.Values.routes.default.spec.rule.filter.type .type) "RequestRedirect") }}
+        {{- $filterType := .type | default $.Values.routes.default.spec.rule.filter.type }}
+        - type: {{ $filterType }}
+          {{- if eq $filterType "RequestRedirect" }}
           requestRedirect:
             scheme: {{ .requestRedirect.scheme | default $.Values.routes.default.spec.rule.filter.requestRedirect.scheme }}
             hostname: {{ .requestRedirect.hostname }}
             statusCode: {{ .requestRedirect.statusCode }}
+          {{- else if eq $filterType "URLRewrite" }}
+          urlRewrite:
+            {{- with .urlRewrite.hostname }}
+            hostname: {{ . }}
+            {{- end }}
+            {{- with .urlRewrite.path }}
+            path:
+              type: {{ .type }}
+              {{- if eq .type "ReplacePrefixMatch" }}
+              {{- /* Gateway API only allows ReplacePrefixMatch alongside PathPrefix matches. */}}
+              {{- range ($rule.matches | default (list dict)) }}
+              {{- $matchType := dig "path" "type" $.Values.routes.default.spec.rule.match.path.type . }}
+              {{- if ne $matchType "PathPrefix" }}
+              {{- fail (printf "Route '%s': URLRewrite ReplacePrefixMatch requires every match in the rule to be PathPrefix, got '%s'" $routeDefinition.name $matchType) }}
+              {{- end }}
+              {{- end }}
+              replacePrefixMatch: {{ .replacePrefixMatch | quote }}
+              {{- else }}
+              replaceFullPath: {{ .replaceFullPath | quote }}
+              {{- end }}
+            {{- end }}
           {{- end }}
         {{- end }}
       {{- end }}
