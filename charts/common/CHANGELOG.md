@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.1.0](https://github.com/dave-inc/charts/compare/common-3.0.0...common-3.1.0) (2026-12-23)
+
+
+### Features
+
+* **SET-3710:** add nativeSidecar option to cloudsql proxy ([#312](https://github.com/dave-inc/charts/issues/312)) ([8b299e8](https://github.com/dave-inc/charts/commit/8b299e8aa52483deeb2c58ee7bccf812d84dff98))
+
 ## [3.0.0](https://github.com/dave-inc/charts/compare/common-2.1.0...common-3.0.0) (2026-12-17)
 
 
