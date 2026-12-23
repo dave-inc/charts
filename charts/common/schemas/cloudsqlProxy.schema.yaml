@@ -14,6 +14,8 @@ properties:
     properties:
       enabled:
         type: boolean
+      nativeSidecar:
+        type: boolean
       name:
         type: string
         minLength: 1
@@ -91,6 +93,6 @@ properties:
                 $ref: "#/definitions/stringList"
               args:
                 $ref: "#/definitions/stringList"
-    # Closed: keys such as nativeSidecar or socketpathEnvName are not implemented by
+    # Closed: keys such as socketpathEnvName are not implemented by
     # this chart and used to be ignored without a word.
     additionalProperties: false
